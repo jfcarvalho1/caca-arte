@@ -53,6 +53,8 @@ jobs:
           INPUT_ARTISTA: ${{ github.event.inputs.artista }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          EBAY_APP_ID: ${{ secrets.EBAY_APP_ID }}
+          EBAY_CERT_ID: ${{ secrets.EBAY_CERT_ID }}
         run: |
           EXTRA="$INPUT_ARTISTA"
           ONLY=""

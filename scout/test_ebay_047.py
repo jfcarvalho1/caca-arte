@@ -1,0 +1,45 @@
+import json, sys, unittest
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from scout_engine import adapters as a
+
+
+class EbayAPI(unittest.TestCase):
+    def test_pesquisa_por_mercados_e_preco_em_euros(self):
+        calls = []
+
+        def fetch(url, timeout=None, data=None, extra_headers=None):
+            calls.append((url, (extra_headers or {}).get("X-EBAY-C-MARKETPLACE-ID")))
+            if "oauth2" in url:
+                return json.dumps({"access_token": "T", "expires_in": 7200}).encode()
+            mk = extra_headers["X-EBAY-C-MARKETPLACE-ID"]
+            items = [{"title": "Paula Rego etching signed", "itemId": "v1|1|0", "legacyItemId": "1",
+                      "itemWebUrl": "https://www.ebay.de/itm/1?x=1", "price": {"value": "120.00", "currency": "EUR"},
+                      "image": {"imageUrl": "https://i.ebayimg.com/1.jpg"}, "buyingOptions": ["FIXED_PRICE"],
+                      "itemLocation": {"country": "DE"},
+                      "shippingOptions": [{"shippingCost": {"value": "15.00", "currency": "EUR"}}]},
+                     {"title": "Unrelated vase", "itemId": "v1|2|0", "itemWebUrl": "https://www.ebay.de/itm/2",
+                      "price": {"value": "5", "currency": "EUR"}}]
+            if mk == "EBAY_GB":
+                items = [{"title": "Paula Rego print", "itemId": "v1|3|0", "legacyItemId": "3",
+                          "itemWebUrl": "https://www.ebay.co.uk/itm/3", "price": {"value": "80", "currency": "GBP"},
+                          "buyingOptions": ["AUCTION"]}]
+            return json.dumps({"itemSummaries": items}).encode()
+
+        a._EBAY_TOKEN.clear()
+        r = a.search_ebay("Paula Rego", "Todas", 60, fetch, {}, "APP", "CERT")
+        self.assertEqual(len(r), 2)
+        self.assertEqual(r[0]["price"], 120.0)
+        self.assertEqual(r[0]["url"], "https://www.ebay.de/itm/1")
+        self.assertIsNone(r[1]["price"])
+        self.assertIn("GBP", r[1]["description"])
+        self.assertIn("Leilão", r[1]["availability"])
+        self.assertEqual(len([c for c in calls if c[1]]), 5)
+
+    def test_sem_chaves_falha_com_mensagem(self):
+        with self.assertRaises(RuntimeError):
+            a.search_ebay("Paula Rego", "Todas", 60, None, {}, "", "")
+
+
+if __name__ == "__main__":
+    unittest.main()

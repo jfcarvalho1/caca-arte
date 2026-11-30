@@ -971,3 +971,71 @@ def search_vinted(artist, category, limit, fetch, patterns):
                                      shipping="Envio pela Vinted (portes e protecção do comprador à parte)",
                                      listing_id=ad["id"]))
     return results[:limit]
+
+
+# --------------------------------------------------------------------------
+# eBay: API oficial Browse (gratuita). Precisa de EBAY_APP_ID e EBAY_CERT_ID.
+# --------------------------------------------------------------------------
+
+EBAY_MARKETPLACES = (("EBAY_ES", "eBay Espanha"), ("EBAY_DE", "eBay Alemanha"), ("EBAY_FR", "eBay França"),
+                     ("EBAY_IT", "eBay Itália"), ("EBAY_GB", "eBay Reino Unido"))
+_EBAY_TOKEN = {}
+
+
+def ebay_token(fetch, app_id, cert_id):
+    import base64, time as _t
+    tok = _EBAY_TOKEN.get(app_id)
+    if tok and tok[1] > _t.time() + 60:
+        return tok[0]
+    auth = base64.b64encode(("%s:%s" % (app_id, cert_id)).encode()).decode()
+    raw = fetch("https://api.ebay.com/identity/v1/oauth2/token", 20,
+                data={"grant_type": "client_credentials", "scope": "https://api.ebay.com/oauth/api_scope"},
+                extra_headers={"Authorization": "Basic " + auth})
+    d = json.loads(raw.decode("utf-8", "replace"))
+    if not d.get("access_token"):
+        raise RuntimeError("eBay recusou as chaves: %s" % (d.get("error_description") or d.get("error") or "?"))
+    _EBAY_TOKEN[app_id] = (d["access_token"], _t.time() + int(d.get("expires_in", 7200)))
+    return d["access_token"]
+
+
+def search_ebay(artist, category, limit, fetch, patterns, app_id, cert_id):
+    if not (app_id and cert_id):
+        raise RuntimeError("eBay sem chaves da API (EBAY_APP_ID / EBAY_CERT_ID)")
+    token = ebay_token(fetch, app_id, cert_id)
+    results, seen = [], set()
+    for market, label in EBAY_MARKETPLACES:
+        url = ("https://api.ebay.com/buy/browse/v1/item_summary/search?q=%s&limit=100"
+               "&filter=deliveryCountry:PT" % quote('"%s"' % artist))
+        d = json.loads(fetch(url, 25, extra_headers={
+            "Authorization": "Bearer " + token, "X-EBAY-C-MARKETPLACE-ID": market,
+            "X-EBAY-C-ENDUSERCTX": "contextualLocation=country=PT"}).decode("utf-8", "replace"))
+        for it in d.get("itemSummaries") or []:
+            title = it.get("title") or ""
+            link = (it.get("itemWebUrl") or "").split("?")[0]
+            key = it.get("legacyItemId") or it.get("itemId") or link
+            if not link or key in seen or not _used_ok(artist, category, title, it.get("shortDescription") or "", patterns):
+                continue
+            seen.add(key)
+            pr = it.get("price") or {}
+            price = None
+            if pr.get("currency") == "EUR":
+                price = float(pr["value"])
+            elif pr.get("convertedFromCurrency") == "EUR":
+                price = float(pr["convertedFromValue"])
+            other = "" if price is not None or not pr else " Preço original: %s %s." % (pr.get("value"), pr.get("currency"))
+            ship = ""
+            so = (it.get("shippingOptions") or [{}])[0]
+            cost = (so.get("shippingCost") or {})
+            if cost.get("value") is not None:
+                ship = "Envio para Portugal: %s %s" % (cost.get("value"), cost.get("currency"))
+            loc = it.get("itemLocation") or {}
+            bid = "AUCTION" in (it.get("buyingOptions") or [])
+            results.append(make_item(
+                artist, "eBay", title, link, price, (it.get("image") or {}).get("imageUrl", ""),
+                (it.get("condition") or "") + "." + other,
+                availability="%s no %s" % ("Leilão" if bid else "À venda", label),
+                shipping=ship or "Envia para Portugal (portes no anúncio)",
+                listing_id=it.get("legacyItemId") or it.get("itemId"),
+                published=it.get("itemCreationDate") or "",
+                location=", ".join(x for x in (loc.get("city"), loc.get("country")) if x)))
+    return results[:limit]

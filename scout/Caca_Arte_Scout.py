@@ -99,6 +99,8 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Sa
 def get(url, timeout=12, data=None, extra_headers=None):
     """GET (ou POST quando data é dado, para formulários de pesquisa)."""
     cache_key = url if data is None else url + "\x00" + repr(data)
+    if extra_headers:
+        cache_key += "\x01" + repr(sorted(extra_headers.items()))
     with _HTTP_LOCK:
         cached = _HTTP_CACHE.get(cache_key)
     if cached is not None:
@@ -924,6 +926,8 @@ DIRECT_USED = {
     "Vinted": lambda a, c, l: adapters.search_vinted(a, c, l, get, PATTERNS),
     "Kleinanzeigen": lambda a, c, l: adapters.search_kleinanzeigen(a, c, l, get, PATTERNS),
     "Marktplaats": lambda a, c, l: adapters.search_marktplaats(a, c, l, get, PATTERNS),
+    "eBay": lambda a, c, l: adapters.search_ebay(a, c, l, get, PATTERNS, os.environ.get("EBAY_APP_ID", ""),
+                                                 os.environ.get("EBAY_CERT_ID", "")),
     "2dehands": lambda a, c, l: adapters.search_marktplaats(a, c, l, get, PATTERNS, base="https://www.2dehands.be",
                                                           source="2dehands", country="Bélgica"),
 }
