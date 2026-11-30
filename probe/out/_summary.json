@@ -1,0 +1,54 @@
+{
+ "vinted_home": [
+  200,
+  1809555
+ ],
+ "vinted_api": [
+  404,
+  8120
+ ],
+ "wallapop": [
+  200,
+  1164
+ ],
+ "wallapop2": [
+  403,
+  919
+ ],
+ "todocoleccion": [
+  403,
+  5783
+ ],
+ "ebay_es": [
+  403,
+  1740
+ ],
+ "ebay_com": [
+  403,
+  1740
+ ],
+ "kleinanzeigen": [
+  200,
+  350080
+ ],
+ "catawiki": [
+  403,
+  406
+ ],
+ "milanuncios": [
+  403,
+  95509
+ ],
+ "leboncoin": [
+  403,
+  771
+ ],
+ "subito": [
+  200,
+  83110
+ ],
+ "marktplaats": [
+  200,
+  77797
+ ]
+}
