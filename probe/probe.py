@@ -29,6 +29,16 @@ for k,u in T:
             except Exception: pass
     except Exception as e:
         b=repr(e).encode(); st=-1
-    open(f"probe/out/{k}.txt","wb").write(b); summ[k]=[st,len(b),[c.name for c in cj if "vinted" in c.domain]]
+    t=b.decode("utf-8","replace")
+    if k.startswith("vint"):
+        import re
+        ids=re.findall(r'/items/(\d+)-([a-z0-9-]+)',t)
+        print(k,st,len(t),"items:",len(set(ids)),list(dict.fromkeys(ids))[:5])
+        for mk in ['"catalogItems"','"items":[','"price":{"amount"','"title":"']:
+            i=t.find(mk); print("  ",mk,i, re.sub(r'[A-Za-z0-9_-]{60,}','X',t[i:i+400]) if i>=0 else "")
+        if k=="vint_api": print(re.sub(r'[A-Za-z0-9_.-]{60,}','X',t[:600]))
+    else:
+        open(f"probe/out/{k}.txt","wb").write(b)
+    summ[k]=[st,len(b),[c.name for c in cj if "vinted" in c.domain]]
 json.dump(summ,open("probe/out/_summary.json","w"),indent=1)
 print(summ)
