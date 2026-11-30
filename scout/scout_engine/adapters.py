@@ -882,7 +882,7 @@ def search_marktplaats(artist, category, limit, fetch, patterns, base="https://w
         listings = data.get("listings") or []
         for ad in listings:
             title, desc = ad.get("title") or "", ad.get("description") or ""
-            if not _used_ok(artist, category, title, desc, patterns):
+            if not _used_ok(artist, category, title, desc, patterns) or re.search(r"verkoop je|verkoop jouw", title, re.I):
                 continue
             info = ad.get("priceInfo") or {}
             cents = info.get("priceCents")
