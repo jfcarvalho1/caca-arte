@@ -34,7 +34,7 @@ class EbayAPI(unittest.TestCase):
         self.assertIsNone(r[1]["price"])
         self.assertIn("GBP", r[1]["description"])
         self.assertIn("Leilão", r[1]["availability"])
-        self.assertEqual(len([c for c in calls if c[1]]), 5)
+        self.assertEqual(len([c for c in calls if c[1]]), 3)
 
     def test_sem_chaves_falha_com_mensagem(self):
         with self.assertRaises(RuntimeError):

@@ -38,7 +38,7 @@ import logging, os, hashlib
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = "0.4.8"
+VERSION = "0.4.9"
 import sys
 APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 (APP_DIR / "data").mkdir(exist_ok=True)
@@ -933,6 +933,10 @@ DIRECT_USED = {
     "Marktplaats": lambda a, c, l: adapters.search_marktplaats(a, c, l, get, PATTERNS),
     "eBay": lambda a, c, l: adapters.search_ebay(a, c, l, get, PATTERNS, os.environ.get("EBAY_APP_ID", ""),
                                                  os.environ.get("EBAY_CERT_ID", "")),
+    "Esconderijo dos Livros": lambda a, c, l: adapters.search_woo_any(a, c, l, get, PATTERNS, "https://esconderijodoslivros.pt", "Esconderijo dos Livros"),
+    "Alfarrabista Caldeira": lambda a, c, l: adapters.search_woo_any(a, c, l, get, PATTERNS, "https://alfarrabistacaldeira.com", "Alfarrabista Caldeira"),
+    "Alfarrabista Terra Média": lambda a, c, l: adapters.search_woo_html(a, c, l, get, PATTERNS, "https://alfarrabistaterramedia.pt", "Alfarrabista Terra Média"),
+    "Livraria Ler com Gosto": lambda a, c, l: adapters.search_jumpseller(a, c, l, get, PATTERNS, "https://www.livraria-ler-com-gosto.com", "Livraria Ler com Gosto"),
     "2dehands": lambda a, c, l: adapters.search_marktplaats(a, c, l, get, PATTERNS, base="https://www.2dehands.be",
                                                           source="2dehands", country="Bélgica"),
 }

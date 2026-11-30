@@ -977,8 +977,8 @@ def search_vinted(artist, category, limit, fetch, patterns):
 # eBay: API oficial Browse (gratuita). Precisa de EBAY_APP_ID e EBAY_CERT_ID.
 # --------------------------------------------------------------------------
 
-EBAY_MARKETPLACES = (("EBAY_ES", "eBay Espanha"), ("EBAY_DE", "eBay Alemanha"), ("EBAY_FR", "eBay França"),
-                     ("EBAY_IT", "eBay Itália"), ("EBAY_GB", "eBay Reino Unido"))
+# Sem Alemanha, Bélgica e França (pedido do utilizador em 30-11-2026).
+EBAY_MARKETPLACES = (("EBAY_ES", "eBay Espanha"), ("EBAY_IT", "eBay Itália"), ("EBAY_GB", "eBay Reino Unido"))
 _EBAY_TOKEN = {}
 
 
@@ -1121,4 +1121,74 @@ def search_veritas(artist, category, limit, fetch, patterns):
             "Estimativa: €%s. %s" % (lot["estimate"], lot["auction"]),
             availability="Próximo leilão (preço = estimativa mínima)",
             shipping="Leiloeira em Lisboa; confirmar envio e comissão"))
+    return results[:limit]
+
+
+# --------------------------------------------------------------------------
+# Alfarrabistas (0.4.9): WooCommerce em HTML e Jumpseller.
+# --------------------------------------------------------------------------
+
+def parse_woo_loop(raw, base):
+    out, seen = [], set()
+    for blk in re.split(r'<li[^>]*class="[^"]*\bproduct\b[^"]*"', raw)[1:]:
+        blk = blk[:6000]
+        link = re.search(r'<a[^>]*href="([^"]+/(?:produto|product|loja)/[^"]+)"', blk) or re.search(r'<a[^>]*href="([^"]+)"', blk)
+        title = re.search(r'class="woocommerce-loop-product__title"[^>]*>(.*?)</h\d>', blk, re.S) or \
+            re.search(r"<h[23][^>]*>(.*?)</h[23]>", blk, re.S)
+        if not (link and title):
+            continue
+        url = urljoin(base, html.unescape(link.group(1)))
+        if url in seen:
+            continue
+        seen.add(url)
+        prices = re.findall(r'<bdi>(.*?)</bdi>', blk, re.S)
+        price = parse_price(_strip(prices[-1]) if prices else _strip((re.search(r'class="price"[^>]*>(.*?)</span>\s*</span>', blk, re.S) or [None, ""])[1]))
+        img = re.search(r'<img[^>]*(?:data-src|src)="([^"]+)"', blk)
+        out.append({"url": url, "title": _strip(title.group(1)), "price": price,
+                    "image": html.unescape(img.group(1)) if img else "",
+                    "sold": bool(re.search(r"outofstock|esgotado", blk, re.I))})
+    return out
+
+
+def search_woo_html(artist, category, limit, fetch, patterns, base, source):
+    raw = fetch("%s/?s=%s&post_type=product" % (base.rstrip("/"), quote(artist).replace("%20", "+")), 25).decode("utf-8", "replace")
+    results = []
+    for p in parse_woo_loop(raw, base):
+        if p["sold"] or not artist_in(artist, p["title"]) or not category_ok(category, p["title"], patterns):
+            continue
+        results.append(make_item(artist, source, p["title"], p["url"], p["price"], p["image"],
+                                 availability="À venda em %s" % source, shipping="Alfarrabista em Portugal"))
+    return results[:limit]
+
+
+def search_woo_any(artist, category, limit, fetch, patterns, base, source):
+    """Tenta a API de loja WooCommerce; se não existir, lê a página de pesquisa."""
+    try:
+        r = search_woocommerce_store(artist, category, limit, fetch, patterns, base, source)
+        if r:
+            return r
+    except Exception:
+        pass
+    return search_woo_html(artist, category, limit, fetch, patterns, base, source)
+
+
+def search_jumpseller(artist, category, limit, fetch, patterns, base, source):
+    raw = fetch("%s/search?q=%s" % (base.rstrip("/"), quote(artist).replace("%20", "+")), 25).decode("utf-8", "replace")
+    results, seen = [], set()
+    for blk in re.split(r'class="product-block[ "]', raw)[1:]:
+        blk = blk[:5000]
+        a = re.search(r'<h4><a href="([^"]+)">(.*?)</a></h4>', blk, re.S)
+        if not a:
+            continue
+        url = urljoin(base, a.group(1))
+        title = _strip(a.group(2))
+        if url in seen or not artist_in(artist, title) or not category_ok(category, title, patterns):
+            continue
+        seen.add(url)
+        if re.search(r"product-out-stock|esgotado", blk, re.I):
+            continue
+        price = parse_price(_strip((re.search(r'class="product-block-list">(.*?)</span>', blk, re.S) or [None, ""])[1]))
+        img = re.search(r'<img[^>]*src="([^"]+)"', blk)
+        results.append(make_item(artist, source, title, url, price, img.group(1) if img else "",
+                                 availability="À venda em %s" % source, shipping="Alfarrabista em Portugal"))
     return results[:limit]

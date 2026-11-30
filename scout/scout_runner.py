@@ -37,12 +37,12 @@ EXTRA_ARTISTS = DATA_DIR / "artistas_extra.json"
 # bloqueiam pedidos automáticos e só gastariam tempo.
 AREAS = {
     "Arte": ["Galeria São Mamede", "Underdogs Gallery", "Centro Português de Serigrafia",
-             "Art4All", "Culturas Galeria", "TWOART Gallery", "In7Artes",
-             "Bestnet Leilões", "Veritas Leilões"],
+             "Art4All", "Culturas Galeria", "TWOART Gallery", "In7Artes"],
     # P55.art: a Cloudflare recusa servidores na nuvem (HTTP 403); a app lê a P55
     # directamente no iPhone/iPad. Galeria 111: sem loja e recusa o servidor.
     "Livros": ["Alfarrabista Manuel Ferreira", "Livraria Alfarrabista Liliana Queiroz", "Livraria Sá da Costa"],
-    "Usados": ["OLX", "CustoJusto", "Wallapop", "Vinted", "Kleinanzeigen", "Marktplaats", "2dehands"],
+    "Usados": ["OLX", "CustoJusto", "Wallapop", "Vinted", "Marktplaats",
+               "Esconderijo dos Livros", "Alfarrabista Caldeira", "Alfarrabista Terra Média", "Livraria Ler com Gosto"],
 }
 # eBay só entra quando as chaves da API oficial estão configuradas (GitHub Secrets).
 if os.environ.get("EBAY_APP_ID") and os.environ.get("EBAY_CERT_ID"):
@@ -158,8 +158,12 @@ def main():
             new_items.append(it)
         items.append(it)
     kept = 0
+    active_sources = {s for srcs in AREAS.values() for s in srcs}
     for k, prev in old_items.items():
         if k in found:
+            continue
+        # Fonte retirada das pesquisas: os anúncios dela saem da app.
+        if prev.get("source") not in active_sources:
             continue
         # A fonte não respondeu para este artista: manter o anúncio anterior.
         if (prev.get("source"), str(prev.get("artist", "")).casefold()) not in ok_pairs:
