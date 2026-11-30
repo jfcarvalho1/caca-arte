@@ -809,3 +809,165 @@ def search_wordpress_pages(artist, category, limit, fetch, patterns, base, sourc
                              "Página da galeria (sem preço publicado; pedir informação)",
                              availability="Sem venda online: contactar a galeria"))
     return out[:limit]
+
+
+# --------------------------------------------------------------------------
+# Usados internacionais (0.4.7). Só pesquisas públicas; sem contornar bloqueios.
+# --------------------------------------------------------------------------
+
+def _used_ok(artist, category, title, desc, patterns):
+    if not (artist_in(artist, title) or artist_in(artist, (desc or "")[:400])):
+        return False
+    if WANTED_AD.search(title) or JUNK_USED.search(title):
+        return False
+    return category_ok(category, title + " " + (desc or ""), patterns)
+
+
+def parse_kleinanzeigen_page(raw):
+    """Anúncios da página pública /s-<termo>/k0 do Kleinanzeigen (Alemanha)."""
+    out = []
+    for m in re.finditer(r'<article[^>]*data-adid="(\d+)"[^>]*data-href="([^"]+)"', raw):
+        end = raw.find("</article>", m.end())
+        blk = raw[m.start(): end if end > 0 else m.end() + 8000]
+        title = desc = image = ""
+        ld = re.search(r'<script type="application/ld\+json">(.*?)</script>', blk, re.S)
+        if ld:
+            try:
+                d = json.loads(ld.group(1))
+                title, desc, image = d.get("title", ""), d.get("description", ""), d.get("contentUrl", "")
+            except ValueError:
+                pass
+        if not title:
+            t = re.search(r'<h2[^>]*>(.*?)</h2>', blk, re.S)
+            title = clean_text(re.sub(r"<[^>]+>", " ", html.unescape(t.group(1)))) if t else ""
+        text = clean_text(re.sub(r"<[^>]+>", " ", html.unescape(blk)))
+        pm = re.search(r"(\d[\d.]*(?:,\d{1,2})?)\s*€", text)
+        price = parse_price(pm.group(0)) if pm else None
+        loc = re.search(r'alt="[^"]*?\s((?:[A-ZÄÖÜ][\w-]+)(?:\s-\s[^"]+?))\sVorschau"', blk)
+        out.append({"id": m.group(1), "url": urljoin("https://www.kleinanzeigen.de", m.group(2)),
+                    "title": html.unescape(title), "description": desc, "image": image.replace("$_59", "$_35"),
+                    "price": price, "location": (loc.group(1) + ", Alemanha") if loc else "Alemanha"})
+    return out
+
+
+def search_kleinanzeigen(artist, category, limit, fetch, patterns, max_pages=2):
+    slug = slugify(artist)
+    results, seen = [], set()
+    for page in range(1, max_pages + 1):
+        url = "https://www.kleinanzeigen.de/s-%s%s/k0" % ("seite:%d/" % page if page > 1 else "", quote(slug))
+        raw = fetch(url, 20).decode("utf-8", "replace")
+        if re.search(r"captcha", raw, re.I) and "data-adid" not in raw:
+            raise RuntimeError("Kleinanzeigen pediu verificação (CAPTCHA); não contornado")
+        ads = parse_kleinanzeigen_page(raw)
+        new = [a for a in ads if a["url"] not in seen]
+        for ad in new:
+            seen.add(ad["url"])
+            if _used_ok(artist, category, ad["title"], ad["description"], patterns):
+                results.append(make_item(artist, "Kleinanzeigen", ad["title"], ad["url"], ad["price"], ad["image"],
+                                         ad["description"], availability="Anúncio activo no Kleinanzeigen (Alemanha)",
+                                         shipping="Vendedor na Alemanha; confirmar envio para Portugal",
+                                         listing_id=ad["id"], location=ad["location"]))
+        if not new or len(results) >= limit:
+            break
+    return results[:limit]
+
+
+def search_marktplaats(artist, category, limit, fetch, patterns, base="https://www.marktplaats.nl",
+                       source="Marktplaats", country="Países Baixos"):
+    """API pública de pesquisa do Marktplaats (e 2dehands, mesma plataforma)."""
+    results = []
+    for offset in (0, 30):
+        url = "%s/lrp/api/search?query=%s&limit=30&offset=%d" % (base, quote(artist), offset)
+        data = json.loads(fetch(url, 20).decode("utf-8", "replace"))
+        listings = data.get("listings") or []
+        for ad in listings:
+            title, desc = ad.get("title") or "", ad.get("description") or ""
+            if not _used_ok(artist, category, title, desc, patterns):
+                continue
+            info = ad.get("priceInfo") or {}
+            cents = info.get("priceCents")
+            price = cents / 100.0 if cents and info.get("priceType") in ("FIXED", "MIN_BID", "FAST_BID") else None
+            imgs = ad.get("imageUrls") or []
+            image = ("https:" + imgs[0]) if imgs and imgs[0].startswith("//") else (imgs[0] if imgs else "")
+            loc = (ad.get("location") or {}).get("cityName") or ""
+            note = " (licitação mínima)" if info.get("priceType") == "MIN_BID" else ""
+            results.append(make_item(artist, source, title, urljoin(base, ad.get("vipUrl") or ""), price, image, desc,
+                                     availability="Anúncio activo no %s%s" % (source, note),
+                                     shipping="Vendedor em %s; confirmar envio para Portugal" % country,
+                                     listing_id=ad.get("itemId"),
+                                     location=(loc + ", " + country) if loc else country))
+        if len(listings) < 30 or len(results) >= limit:
+            break
+    return results[:limit]
+
+
+def search_wallapop(artist, category, limit, fetch, patterns):
+    """API pública de pesquisa da Wallapop (Espanha; também tem anúncios em Portugal)."""
+    url = ("https://api.wallapop.com/api/v3/search?keywords=%s&source=search_box"
+           "&latitude=40.4168&longitude=-3.7038" % quote(artist))
+    data = json.loads(fetch(url, 20).decode("utf-8", "replace"))
+    items = (((data.get("data") or {}).get("section") or {}).get("payload") or {}).get("items") or []
+    results = []
+    for ad in items:
+        title, desc = ad.get("title") or "", ad.get("description") or ""
+        if (ad.get("reserved") or {}).get("flag") or not _used_ok(artist, category, title, desc, patterns):
+            continue
+        pr = ad.get("price") or {}
+        price = pr.get("amount") if isinstance(pr, dict) else pr
+        imgs = ad.get("images") or []
+        image = ((imgs[0].get("urls") or {}).get("medium") or "") if imgs else ""
+        loc = ad.get("location") or {}
+        country = {"PT": "Portugal", "ES": "Espanha"}.get(loc.get("country_code"), loc.get("country_code") or "Espanha")
+        ship = ad.get("shipping") or {}
+        shipping = ("Envio disponível pela Wallapop" if ship.get("item_is_shippable") and ship.get("user_allows_shipping")
+                    else "Sem envio indicado; entrega em mão")
+        published = ""
+        if ad.get("created_at"):
+            from datetime import datetime, timezone
+            published = datetime.fromtimestamp(ad["created_at"] / 1000, timezone.utc).isoformat(timespec="seconds")
+        results.append(make_item(artist, "Wallapop", title,
+                                 "https://es.wallapop.com/item/" + str(ad.get("web_slug") or ad.get("id")),
+                                 float(price) if price else None, image, desc,
+                                 availability="Anúncio activo na Wallapop", shipping=shipping,
+                                 listing_id=ad.get("id"), published=published,
+                                 location=", ".join(x for x in (loc.get("city"), country) if x)))
+    return results[:limit]
+
+
+def parse_vinted_catalog(raw):
+    """Cartões da página pública de pesquisa da Vinted (/catalog?search_text=)."""
+    out, seen = [], set()
+    for m in re.finditer(r'data-testid="product-item-id-(\d+)--image"', raw):
+        iid = m.group(1)
+        if iid in seen:
+            continue
+        blk = raw[m.start(): m.start() + 3000]
+        img = re.search(r'<img src="([^"]+)" alt="([^"]*)"', blk)
+        href = re.search(r'href="(/items/%s-[^"?]+)' % iid, blk)
+        if not (img and href):
+            continue
+        seen.add(iid)
+        alt = html.unescape(img.group(2))
+        title = re.split(r",\s*(?:Estado|Condition|Tamanho|Size):", alt)[0]
+        prices = re.findall(r"(\d+(?:[.,]\d{1,2})?)\s*€", alt)
+        price = float(prices[0].replace(",", ".")) if prices else None
+        cond = re.search(r"Estado:\s*([^,]+)", alt)
+        out.append({"id": iid, "url": "https://www.vinted.pt" + href.group(1), "title": title,
+                    "image": html.unescape(img.group(1)), "price": price,
+                    "description": ("Estado: " + cond.group(1)) if cond else ""})
+    return out
+
+
+def search_vinted(artist, category, limit, fetch, patterns):
+    url = "https://www.vinted.pt/catalog?search_text=%s&order=newest_first" % quote(artist)
+    raw = fetch(url, 25).decode("utf-8", "replace")
+    if "product-item-id-" not in raw and re.search(r"captcha|datadome|cf-chl", raw, re.I):
+        raise RuntimeError("Vinted pediu verificação; não contornado")
+    results = []
+    for ad in parse_vinted_catalog(raw):
+        if _used_ok(artist, category, ad["title"], "", patterns):
+            results.append(make_item(artist, "Vinted", ad["title"], ad["url"], ad["price"], ad["image"],
+                                     ad["description"], availability="Anúncio activo na Vinted",
+                                     shipping="Envio pela Vinted (portes e protecção do comprador à parte)",
+                                     listing_id=ad["id"]))
+    return results[:limit]

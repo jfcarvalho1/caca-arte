@@ -96,7 +96,7 @@ CATEGORIES = ["Todas", "Livros", "Catálogos", "Serigrafias", "Gravuras", "Pintu
 PATTERNS = {"Livros": r"livro|book|monografia", "Catálogos": r"catálogo|catalog", "Serigrafias": r"serigrafia|serigraph|screenprint|silkscreen", "Gravuras": r"gravura|etching|lithograph|litografia|xilogravura", "Pinturas": r"pintura|painting|óleo|oil on|acrílico|acrylic", "Guaches e aguarelas": r"guache|gouache|aguarela|watercolou?r", "Esculturas": r"escultura|sculpture|cerâmica|ceramic", "Desenhos": r"desenho|drawing|lápis|grafite", "Fotografias": r"fotografia|photograph", "Posters e cartazes": r"poster|cartaz|affiche"}
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36"
 
-def get(url, timeout=12, data=None):
+def get(url, timeout=12, data=None, extra_headers=None):
     """GET (ou POST quando data é dado, para formulários de pesquisa)."""
     cache_key = url if data is None else url + "\x00" + repr(data)
     with _HTTP_LOCK:
@@ -111,6 +111,8 @@ def get(url, timeout=12, data=None):
     # O Referer da P55 só é enviado à própria P55 (antes ia para todos os sites).
     if "p55.art" in urlparse(url).netloc:
         headers["Referer"] = "https://www.p55.art/"
+    if extra_headers:
+        headers.update(extra_headers)
     body = None
     if data is not None:
         headers["Content-Type"] = "application/x-www-form-urlencoded"
@@ -910,9 +912,20 @@ DIRECT_ART = {
     "In7Artes": lambda a, c, l: adapters.search_wordpress_pages(a, c, l, get, PATTERNS, "https://in7artes.com", "In7Artes"),
 }
 
+def _wallapop_get(url, timeout=12):
+    return get(url, timeout, extra_headers={"X-DeviceOS": "0", "Origin": "https://es.wallapop.com",
+                                            "Referer": "https://es.wallapop.com/"})
+
+
 DIRECT_USED = {
     "OLX": lambda a, c, l: adapters.search_olx(a, c, l, get, PATTERNS),
     "CustoJusto": lambda a, c, l: adapters.search_custojusto(a, c, l, get, PATTERNS),
+    "Wallapop": lambda a, c, l: adapters.search_wallapop(a, c, l, _wallapop_get, PATTERNS),
+    "Vinted": lambda a, c, l: adapters.search_vinted(a, c, l, get, PATTERNS),
+    "Kleinanzeigen": lambda a, c, l: adapters.search_kleinanzeigen(a, c, l, get, PATTERNS),
+    "Marktplaats": lambda a, c, l: adapters.search_marktplaats(a, c, l, get, PATTERNS),
+    "2dehands": lambda a, c, l: adapters.search_marktplaats(a, c, l, get, PATTERNS, base="https://www.2dehands.be",
+                                                          source="2dehands", country="Bélgica"),
 }
 
 
