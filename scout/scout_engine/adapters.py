@@ -1039,3 +1039,86 @@ def search_ebay(artist, category, limit, fetch, patterns, app_id, cert_id):
                 published=it.get("itemCreationDate") or "",
                 location=", ".join(x for x in (loc.get("city"), loc.get("country")) if x)))
     return results[:limit]
+
+
+# --------------------------------------------------------------------------
+# Leilões de arte (0.4.8): Bestnet Leilões e Veritas. Só lotes em curso.
+# --------------------------------------------------------------------------
+
+def _strip(s):
+    return clean_text(html.unescape(re.sub(r"<[^>]+>", " ", s or "")))
+
+
+def parse_bestnet(raw):
+    out = []
+    for m in re.finditer(r'<li id="lot-(\d+)">(.*?)</li>\s*(?=<li id="lot-|</ul>)', raw, re.S):
+        blk = m.group(2)
+        state = _strip((re.search(r'class="state">(.*?)</div>', blk, re.S) or [None, ""])[1]).replace("Estado:", "").strip()
+        link = re.search(r'<h3>\s*<a href="([^"]+)"[^>]*>(.*?)</a>', blk, re.S)
+        if not link:
+            continue
+        paras = [_strip(p) for p in re.findall(r"<p>(.*?)</p>", (re.search(r'class="intro">(.*?)</div>', blk, re.S) or [None, ""])[1], re.S)]
+        paras = [p for p in paras if p]
+        name = _strip(link.group(2))
+        rest = [p for p in paras if p.casefold() != name.casefold()]
+        price = (re.search(r'class="price">\s*([\d.,]+)\s*EUR', blk) or [None, None])[1]
+        img = (re.search(r'<img[^>]*src="([^"]+)"', blk) or [None, ""])[1]
+        bids = (re.search(r"Licita\w+:\s*<span>(\d+)</span>", blk) or [None, "0"])[1]
+        left = _strip((re.search(r'class="time-left">(.*?)</p>', blk, re.S) or [None, ""])[1])
+        out.append({"id": m.group(1), "url": link.group(1), "author": name,
+                    "title": name + (" — " + " · ".join(rest[:2]) if rest else ""),
+                    "description": " · ".join(rest), "price": float(price) if price else None,
+                    "image": img, "state": state, "bids": bids, "left": left})
+    return out
+
+
+def search_bestnet(artist, category, limit, fetch, patterns):
+    raw = fetch("https://www.bestnetleiloes.com/pesquisa?k=" + quote(artist).replace("%20", "+"), 25).decode("utf-8", "replace")
+    results = []
+    for lot in parse_bestnet(raw):
+        if lot["state"].casefold() != "a decorrer":
+            continue
+        if not artist_in(artist, lot["author"] + " " + lot["description"]):
+            continue
+        if not category_ok(category, lot["title"] + " " + lot["description"], patterns):
+            continue
+        results.append(make_item(
+            artist, "Bestnet Leilões", lot["title"], lot["url"], lot["price"], lot["image"], lot["description"],
+            availability="Leilão online a decorrer (%s; %s licitações). Preço = licitação actual" % (lot["left"], lot["bids"]),
+            shipping="Leiloeira em Portugal; confirmar envio e comissão", listing_id=lot["id"]))
+    return results[:limit]
+
+
+def parse_veritas_upcoming(raw):
+    """Lotes da secção 'Próximos Leilões' da pesquisa da Veritas (ignora leilões terminados)."""
+    start = raw.find("Próximos Leilões")
+    end = raw.find("Leilões Terminados")
+    part = raw[start:end] if start >= 0 and end > start else ""
+    out = []
+    for blk in re.split(r'<div class="card-lot">', part)[1:]:
+        link = re.search(r'href="(https://veritas\.art/lot/[^"]+)"', blk)
+        if not link:
+            continue
+        author = _strip((re.search(r'card-lot__author">(.*?)</div>', blk, re.S) or [None, ""])[1])
+        name = _strip((re.search(r'card-lot__name">(.*?)</div>', blk, re.S) or [None, ""])[1])
+        est = _strip((re.search(r'class="price">(.*?)</b>', blk, re.S) or [None, ""])[1])
+        low = re.match(r"([\d.]+)", est)
+        auction = _strip((re.search(r"<em>(.*?)</em>", blk) or [None, ""])[1])
+        out.append({"url": link.group(1), "author": author, "title": (author + " — " + name).strip(" —"),
+                    "price": float(low.group(1).replace(".", "")) if low else None, "estimate": est,
+                    "image": (re.search(r'<img src="([^"]+)"', blk) or [None, ""])[1], "auction": auction})
+    return out
+
+
+def search_veritas(artist, category, limit, fetch, patterns):
+    raw = fetch("https://veritas.art/search?q=" + quote(artist).replace("%20", "+"), 25).decode("utf-8", "replace")
+    results = []
+    for lot in parse_veritas_upcoming(raw):
+        if not artist_in(artist, lot["author"] + " " + lot["title"]):
+            continue
+        results.append(make_item(
+            artist, "Veritas Leilões", lot["title"], lot["url"], lot["price"], lot["image"],
+            "Estimativa: €%s. %s" % (lot["estimate"], lot["auction"]),
+            availability="Próximo leilão (preço = estimativa mínima)",
+            shipping="Leiloeira em Lisboa; confirmar envio e comissão"))
+    return results[:limit]

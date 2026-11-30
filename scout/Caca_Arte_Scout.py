@@ -627,6 +627,8 @@ SOURCE_DOMAINS = {
     "Colectivo Besta": "colectivobesta.com",
     "TWOART Gallery": "twoart.net",
     "In7Artes": "in7artes.com",
+    "Bestnet Leilões": "bestnetleiloes.com",
+    "Veritas Leilões": "veritas.art",
     "Galeria Nicolau Nasoni": "galerianicolaunasoni.pt",
     "Obras de Arte": "obrasdearte.pt",
     "ArtMajeur Portugal": "artmajeur.com",
@@ -670,6 +672,7 @@ SOURCE_DOMAINS = {
 ART_SOURCES = [
     "P55.art", "Galeria São Mamede", "Underdogs Gallery", "Centro Português de Serigrafia",
     "Art4All", "Culturas Galeria", "TWOART Gallery", "Galeria 111", "In7Artes",
+    "Bestnet Leilões", "Veritas Leilões",
     "Artsy Buy Now", "Obras de Arte", "ArtMajeur Portugal", "Selency", "Pamono", "1stDibs",
 ]
 # Fontes retiradas das pesquisas em 22-11-2026: o endereço registado não abriu
@@ -912,6 +915,8 @@ DIRECT_ART = {
     "Culturas Galeria": lambda a, c, l: adapters.search_culturas(a, c, l, get, PATTERNS),
     "Galeria 111": lambda a, c, l: adapters.search_wordpress_pages(a, c, l, get, PATTERNS, "https://111.pt", "Galeria 111"),
     "In7Artes": lambda a, c, l: adapters.search_wordpress_pages(a, c, l, get, PATTERNS, "https://in7artes.com", "In7Artes"),
+    "Bestnet Leilões": lambda a, c, l: adapters.search_bestnet(a, c, l, get, PATTERNS),
+    "Veritas Leilões": lambda a, c, l: adapters.search_veritas(a, c, l, get, PATTERNS),
 }
 
 def _wallapop_get(url, timeout=12):
