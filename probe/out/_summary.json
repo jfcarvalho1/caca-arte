@@ -1,17 +1,7 @@
 {
- "wall_lis": [
-  200,
-  1195,
-  []
- ],
- "wall_mad": [
-  200,
-  9412,
-  []
- ],
  "vint_home": [
   200,
-  1809585,
+  1810114,
   [
    "anon_id",
    "anonymous-iso-locale",
@@ -23,7 +13,7 @@
  ],
  "vint_html": [
   200,
-  3691892,
+  3691951,
   [
    "anon_id",
    "anonymous-iso-locale",
@@ -36,30 +26,6 @@
  "vint_api": [
   404,
   3774,
-  [
-   "anon_id",
-   "anonymous-iso-locale",
-   "v_udt",
-   "access_token_web",
-   "non_dot_com_www_domain_cookie_buster",
-   "refresh_token_web"
-  ]
- ],
- "klein": [
-  200,
-  318248,
-  [
-   "anon_id",
-   "anonymous-iso-locale",
-   "v_udt",
-   "access_token_web",
-   "non_dot_com_www_domain_cookie_buster",
-   "refresh_token_web"
-  ]
- ],
- "subito": [
-  200,
-  83423,
   [
    "anon_id",
    "anonymous-iso-locale",
