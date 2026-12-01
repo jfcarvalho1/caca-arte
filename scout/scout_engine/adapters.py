@@ -703,6 +703,8 @@ def search_woocommerce_store(artist, category, limit, fetch, patterns, base, sou
         text = clean_text(p.get("name", "") + " " + p.get("description", "") + " " + p.get("short_description", ""))
         if not artist_in(artist, text) or p.get("is_in_stock") is False:
             continue
+        if re.match(r"\s*(vendid|esgotad|reservad)", clean_text(p.get("name", "")), re.I):
+            continue
         pr = p.get("prices") or {}
         price = None
         try:
@@ -1163,7 +1165,7 @@ def search_woo_html(artist, category, limit, fetch, patterns, base, source):
     raw = fetch("%s/?s=%s&post_type=product" % (base.rstrip("/"), quote(artist).replace("%20", "+")), 25).decode("utf-8", "replace")
     results = []
     for p in parse_woo_loop(raw, base):
-        if p["sold"] or not artist_in(artist, p["title"]) or not category_ok(category, p["title"], patterns):
+        if p["sold"] or re.match(r"\s*(vendid|esgotad|reservad)", p["title"], re.I) or not artist_in(artist, p["title"]) or not category_ok(category, p["title"], patterns):
             continue
         results.append(make_item(artist, source, p["title"], p["url"], p["price"], p["image"],
                                  availability="À venda em %s" % source, shipping="Alfarrabista em Portugal"))
@@ -1252,4 +1254,60 @@ def search_livraria_bairro(artist, category, limit, fetch, patterns):
         results.append(make_item(artist, "Livraria do Bairro", title + (" — " + au if au else ""), t.group(1), None,
                                  img.group(1) if img else "", "Autor: " + au if au else "",
                                  availability="Na Livraria do Bairro (ver preço no site)", shipping="Livraria em Portugal"))
+    return results[:limit]
+
+
+def _author_match(artist, text):
+    """Aceita também o nome invertido dos catálogos ('Negreiros, Almada')."""
+    if artist_in(artist, text):
+        return True
+    toks = [t for t in fold(artist).split() if len(t) > 2]
+    f = fold(text)
+    return bool(toks) and all(re.search(r"\b%s\b" % re.escape(t), f) for t in toks)
+
+
+def search_olisipo(artist, category, limit, fetch, patterns):
+    """Livraria Olisipo (osCommerce): advanced_search_result.php?keywords=."""
+    base = "https://www.livraria-olisipo.com"
+    raw = fetch("%s/advanced_search_result.php?keywords=%s" % (base, quote(artist)), 25).decode("utf-8", "replace")
+    results, seen = [], set()
+    for blk in raw.split('<div class="thumbnail equal-height">')[1:]:
+        blk = blk[:4000]
+        link = re.search(r'href="(https://www\.livraria-olisipo\.com/product_info\.php\?products_id=(\d+))', blk)
+        img = re.search(r'<img src="([^"]+)" alt="([^"]*)"', blk)
+        if not link or link.group(2) in seen:
+            continue
+        seen.add(link.group(2))
+        author = _strip((re.search(r'class="autor_obra">(.*?)</span>', blk, re.S) or [None, ""])[1])
+        title = html.unescape(img.group(2)).strip(" .") if img else _strip((re.search(r'class="titulo_obra">(.*?)</span>', blk, re.S) or [None, ""])[1])
+        if not _author_match(artist, author + " " + title) or not category_ok(category, title, patterns):
+            continue
+        pr = re.search(r'itemprop="price" content="([\d.]+)"', blk)
+        results.append(make_item(artist, "Livraria Olisipo", (author + " — " + title).strip(" —"),
+                                 "%s/product_info.php?products_id=%s" % (base, link.group(2)),
+                                 float(pr.group(1)) if pr else None, urljoin(base + "/", img.group(1)) if img else "",
+                                 availability="À venda na Livraria Olisipo", shipping="Alfarrabista em Lisboa"))
+    return results[:limit]
+
+
+def search_khronos(artist, category, limit, fetch, patterns):
+    """Khronos Bazaar: formulário POST /pesquisa por autor."""
+    base = "https://www.khronosbazaar.pt"
+    raw = fetch(base + "/pesquisa", 25, data={"titulo": "", "autores": artist, "tema": ""}).decode("utf-8", "replace")
+    results, seen = [], set()
+    for blk in raw.split('<div class="book-box-title">')[1:]:
+        blk = blk[:2500]
+        a = re.search(r'<a href="(/detalhe/(\d+)/[^"]*)">(.*?)</a>', blk, re.S)
+        if not a or a.group(2) in seen:
+            continue
+        seen.add(a.group(2))
+        author = _strip((re.search(r"<p[^>]*>(.*?)</p>", blk, re.S) or [None, ""])[1])
+        title = _strip(a.group(3))
+        if not _author_match(artist, author + " " + title) or not category_ok(category, title, patterns):
+            continue
+        price = parse_price(_strip((re.search(r'class="book-box-footer">(.*?)<a', blk, re.S) or [None, ""])[1]))
+        img = re.search(r'<img src="([^"]+)"', blk)
+        results.append(make_item(artist, "Khronos Bazaar", title + (" — " + author if author else ""), base + a.group(1), price,
+                                 urljoin(base, img.group(1)) if img else "",
+                                 availability="À venda no Khronos Bazaar", shipping="Portes: 3 € em Portugal até 2 kg"))
     return results[:limit]
