@@ -655,7 +655,8 @@ def search_shopify_store(artist, category, limit, fetch, patterns, base, source)
                     products[p.get("handle") or p.get("url")] = p
             except Exception as exc:
                 errors.append(str(exc))
-            if products:
+            if any(artist_in(artist, " ".join(str(p.get(k, "")) for k in ("title", "body_html", "body", "vendor")))
+                   for p in products.values()):
                 break
     if ok == 0:
         raise RuntimeError(f"{source} inacessível: " + "; ".join(errors[:2]))
@@ -1360,7 +1361,7 @@ def search_abebooks(artist, category, limit, fetch, patterns, base="https://www.
         title = _strip(a.group(2))
         author = _strip((re.search(r'data-test-id="listing-author"[^>]*>(.*?)</p>', blk, re.S) or [None, ""])[1])
         desc = _strip((re.search(r'data-test-id="description-\d+"[^>]*>(.*?)</p>', blk, re.S) or [None, ""])[1])
-        if not _author_match(artist, title + " " + author) and not artist_in(artist, desc[:600]):
+        if not (artist_in(artist, title) or _author_match(artist, author) or artist_in(artist, desc[:600])):
             continue
         if not category_ok(category, title + " " + desc, patterns):
             continue
