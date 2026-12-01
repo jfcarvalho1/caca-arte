@@ -67,10 +67,20 @@ jobs:
         run: |
           git config user.name "caca-arte-bot"
           git config user.email "caca-arte-bot@users.noreply.github.com"
-          git add docs/data
-          if git diff --cached --quiet; then echo "Sem alterações"; exit 0; fi
-          git commit -q -m "Resultados Scout $(date -u +%Y-%m-%dT%H:%MZ)"
-          for i in 1 2 3; do git pull -q --rebase origin main && git push -q && break; sleep 5; done
+          # Guarda esta pesquisa por cima da versão mais recente do repositório
+          # (evita conflitos quando duas pesquisas terminam quase ao mesmo tempo).
+          cp -r docs/data /tmp/novos_dados
+          for i in 1 2 3 4 5; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            rm -rf docs/data && cp -r /tmp/novos_dados docs/data
+            git add docs/data
+            if git diff --cached --quiet; then echo "Sem alterações"; exit 0; fi
+            git commit -q -m "Resultados Scout $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push -q origin HEAD:main && exit 0
+            sleep 7
+          done
+          exit 1
       - name: Responder ao pedido
         if: github.event_name == 'issues'
         env:
