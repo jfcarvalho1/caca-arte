@@ -37,7 +37,7 @@ EXTRA_ARTISTS = DATA_DIR / "artistas_extra.json"
 # bloqueiam pedidos automáticos e só gastariam tempo.
 AREAS = {
     "Arte": ["Galeria São Mamede", "Underdogs Gallery", "Centro Português de Serigrafia",
-             "Art4All", "Culturas Galeria", "TWOART Gallery", "Clube Rastro"],
+             "Art4All", "Culturas Galeria", "TWOART Gallery", "Clube Rastro", "Galeria Nicolau Nasoni"],
     # In7Artes retirada (01-12-2026): páginas de obras sem venda online nem
     # indicação de disponibilidade.
     # P55.art: a Cloudflare recusa servidores na nuvem (HTTP 403); a app lê a P55
@@ -45,7 +45,8 @@ AREAS = {
     "Livros": ["Alfarrabista Manuel Ferreira", "Livraria Alfarrabista Liliana Queiroz", "Livraria Sá da Costa",
                "Esconderijo dos Livros", "Alfarrabista Caldeira", "Alfarrabista Terra Média", "Livraria Ler com Gosto",
                "Livraria Castro e Silva", "Livraria do Bairro", "Livraria Ultramarina", "Manuseado",
-               "Livraria Candelabro", "Doutro Tempo", "Livraria Olisipo", "Khronos Bazaar"],
+               "Livraria Candelabro", "Doutro Tempo", "Livraria Olisipo", "Khronos Bazaar",
+               "In-Libris", "IberLibro / AbeBooks"],
     "Usados": ["OLX", "CustoJusto", "Wallapop", "Vinted", "Marktplaats"],
 }
 # eBay só entra quando as chaves da API oficial estão configuradas (GitHub Secrets).

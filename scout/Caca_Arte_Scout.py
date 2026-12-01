@@ -630,7 +630,6 @@ SOURCE_DOMAINS = {
     "In7Artes": "in7artes.com",
     "Bestnet Leilões": "bestnetleiloes.com",
     "Veritas Leilões": "veritas.art",
-    "Galeria Nicolau Nasoni": "galerianicolaunasoni.pt",
     "Obras de Arte": "obrasdearte.pt",
     "ArtMajeur Portugal": "artmajeur.com",
     "Livraria Moreira da Costa": "livrariamoreiradacosta.com",
@@ -685,7 +684,6 @@ DISABLED_SOURCES = {
     "Galeria Sete": "galeriasete.com não abre",
     "A23 Galeria de Arte": "a23.pt não abre",
     "Colectivo Besta": "colectivobesta.com não abre",
-    "Galeria Nicolau Nasoni": "galerianicolaunasoni.pt não abre",
 }
 BOOK_SOURCES = [
     "Alfarrabista Manuel Ferreira", "Livraria Alfarrabista Liliana Queiroz",

@@ -66,5 +66,32 @@ class OlisipoKhronos(unittest.TestCase):
         self.assertEqual((r[0]["price"], r[0]["image"]), (80.0, "https://www.khronosbazaar.pt/static/42603.png"))
 
 
+
+
+class NasoniAbe(unittest.TestCase):
+    def test_squarespace_so_com_stock(self):
+        import json as _j
+        d = {"items": [
+            {"id": "1", "title": "Júlio Pomar | Untitled", "fullUrl": "/arte/p/x", "assetUrl": "https://i/1.jpg",
+             "structuredContent": {"variants": [{"qtyInStock": 1, "priceMoney": {"value": "1500.00"}}]}},
+            {"id": "2", "title": "Júlio Pomar | Vendida", "fullUrl": "/arte/p/y",
+             "structuredContent": {"variants": [{"qtyInStock": 0, "unlimited": False, "priceMoney": {"value": "900.00"}}]}}],
+             "pagination": {}}
+        r = a.search_squarespace_store("Júlio Pomar", "Todas", 60, lambda u, t=None: _j.dumps(d).encode(), {},
+                                       "https://g.pt", "/arte", "G")
+        self.assertEqual([(x["title"], x["price"]) for x in r], [("Júlio Pomar | Untitled", 1500.0)])
+
+    def test_abebooks_sem_alemanha(self):
+        def blk(i, title, author, loc):
+            return ('<li id="product-%d" data-test-id="listing-item-%d"><a data-test-id="listing-title-link" href="/x/%d/bd">'
+                    '<h2 data-test-id="listing-title">%s</h2></a><p data-test-id="listing-author"><a>%s</a></p>'
+                    '<p data-test-id="seller-info">Librería: <span>L, %s</span><span aria-hidden="true">, %s</span></p>'
+                    'data-csa-c-purchase-currency="EUR" data-csa-c-cost="10.00" data-csa-c-shipping-cost="5.00"</li>') % (i, i, i, title, author, loc, loc)
+        raw = blk(1, "50 Desenhos", "Resende, Júlio", "Porto, Portugal") + blk(2, "Desenhos", "Resende, Júlio", "Berlin, Alemania") \
+            + blk(3, "Resende em armas", "Fidelis Soares, Julio Cesar", "Lisboa, Portugal")
+        r = a.search_abebooks("Júlio Resende", "Todas", 60, lambda u, t=None: raw.encode(), {})
+        self.assertEqual([(x["title"], x["price"]) for x in r], [("50 Desenhos — Resende, Júlio", 10.0)])
+
+
 if __name__ == "__main__":
     unittest.main()
