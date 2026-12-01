@@ -646,13 +646,16 @@ def search_shopify_store(artist, category, limit, fetch, patterns, base, source)
         if len(rows) < 250:
             break
     if not products:
-        try:
-            data = _get_json(fetch, f"{base}/search/suggest.json?q={quote(artist)}&resources[type]=product&resources[limit]=10")
-            ok += 1
-            for p in data.get("resources", {}).get("results", {}).get("products", []):
-                products[p.get("handle") or p.get("url")] = p
-        except Exception as exc:
-            errors.append(str(exc))
+        for q in dict.fromkeys([artist, fold(artist)]):
+            try:
+                data = _get_json(fetch, f"{base}/search/suggest.json?q={quote(q)}&resources[type]=product&resources[limit]=10")
+                ok += 1
+                for p in data.get("resources", {}).get("results", {}).get("products", []):
+                    products[p.get("handle") or p.get("url")] = p
+            except Exception as exc:
+                errors.append(str(exc))
+            if products:
+                break
     if ok == 0:
         raise RuntimeError(f"{source} inacessível: " + "; ".join(errors[:2]))
     out = []
@@ -1310,4 +1313,63 @@ def search_khronos(artist, category, limit, fetch, patterns):
         results.append(make_item(artist, "Khronos Bazaar", title + (" — " + author if author else ""), base + a.group(1), price,
                                  urljoin(base, img.group(1)) if img else "",
                                  availability="À venda no Khronos Bazaar", shipping="Portes: 3 € em Portugal até 2 kg"))
+    return results[:limit]
+
+
+def search_squarespace_store(artist, category, limit, fetch, patterns, base, path, source):
+    """Loja Squarespace (ex.: Galeria Nicolau Nasoni, /arte?format=json): só com stock."""
+    results, seen, offset = [], set(), None
+    for _ in range(5):
+        url = "%s%s?format=json%s" % (base, path, "&offset=%s" % offset if offset else "")
+        d = json.loads(fetch(url, 25).decode("utf-8", "replace"))
+        for it in d.get("items") or []:
+            title = it.get("title") or ""
+            tags = " ".join(it.get("tags") or [])
+            if it.get("id") in seen or not artist_in(artist, title + " " + tags):
+                continue
+            seen.add(it.get("id"))
+            sc = it.get("structuredContent") or {}
+            vs = [v for v in sc.get("variants") or [] if v.get("unlimited") or (v.get("qtyInStock") or 0) > 0]
+            if not vs or not category_ok(category, title, patterns):
+                continue
+            v = vs[0]
+            pm = v.get("salePriceMoney") if v.get("onSale") else v.get("priceMoney")
+            price = float((pm or {}).get("value") or 0) or None
+            body = clean_text(html.unescape(re.sub(r"<[^>]+>", " ", it.get("excerpt") or it.get("body") or "")))
+            results.append(make_item(artist, source, title, base + (it.get("fullUrl") or ""), price,
+                                     it.get("assetUrl") or "", body[:400],
+                                     availability="Disponível na loja online", shipping="Galeria em Portugal"))
+        pag = d.get("pagination") or {}
+        if not pag.get("nextPage"):
+            break
+        offset = pag.get("nextPageOffset")
+    return results[:limit]
+
+
+def search_abebooks(artist, category, limit, fetch, patterns, base="https://www.iberlibro.com", source="IberLibro / AbeBooks"):
+    """Pesquisa pública do IberLibro (AbeBooks em euros)."""
+    raw = fetch("%s/servlet/SearchResults?kn=%s&sortby=17" % (base, quote(artist).replace("%20", "+")), 30).decode("utf-8", "replace")
+    results = []
+    for blk in re.split(r'<li id="product-\d+"', raw)[1:]:
+        blk = blk[:15000]
+        iid = re.search(r'data-test-id="listing-item-(\d+)"', blk)
+        a = re.search(r'data-test-id="listing-title-link"[^>]*href="([^"]+)"[^>]*>\s*<h2[^>]*>(.*?)</h2>', blk, re.S)
+        if not (iid and a):
+            continue
+        title = _strip(a.group(2))
+        author = _strip((re.search(r'data-test-id="listing-author"[^>]*>(.*?)</p>', blk, re.S) or [None, ""])[1])
+        desc = _strip((re.search(r'data-test-id="description-\d+"[^>]*>(.*?)</p>', blk, re.S) or [None, ""])[1])
+        if not _author_match(artist, title + " " + author) and not artist_in(artist, desc[:600]):
+            continue
+        if not category_ok(category, title + " " + desc, patterns):
+            continue
+        cost = re.search(r'data-csa-c-purchase-currency="EUR" data-csa-c-cost="([\d.]+)"(?: data-csa-c-shipping-cost="([\d.]+)")?', blk)
+        seller = _strip((re.search(r'data-test-id="seller-info">(.*?)<span', blk, re.S) or [None, ""])[1])
+        loc = _strip((re.search(r'data-test-id="seller-info">.*?<span[^>]*aria-hidden="true">,\s*(?:<!-- -->)?(.*?)</span>', blk, re.S) or [None, ""])[1])
+        img = re.search(r'<img[^>]*src="(https://pictures\.abebooks\.com/[^"]+)"', blk)
+        ship = ("Portes: %s € (vendedor em %s)" % (cost.group(2), loc)) if cost and cost.group(2) else ("Vendedor em %s" % loc if loc else "")
+        results.append(make_item(artist, source, title + (" — " + author if author else ""), urljoin(base, a.group(1)),
+                                 float(cost.group(1)) if cost else None, img.group(1) if img else "", desc[:400],
+                                 availability="À venda no IberLibro/AbeBooks", shipping=ship,
+                                 listing_id=iid.group(1), location=loc))
     return results[:limit]
