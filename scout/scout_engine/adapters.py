@@ -1192,3 +1192,55 @@ def search_jumpseller(artist, category, limit, fetch, patterns, base, source):
         results.append(make_item(artist, source, title, url, price, img.group(1) if img else "",
                                  availability="À venda em %s" % source, shipping="Alfarrabista em Portugal"))
     return results[:limit]
+
+
+def search_castro_silva(artist, category, limit, fetch, patterns, max_pages=2):
+    """Livraria Castro e Silva (loja ASP): pesquisa por palavra-chave, só livros em stock."""
+    base = "https://www.castroesilva.com"
+    results, seen = [], set()
+    for page in range(1, max_pages + 1):
+        url = "%s/store/listItems.asp?strSearch=%s&withStock=1%s" % (
+            base, quote(artist).replace("%20", "+"), "&currentPage=%d" % page if page > 1 else "")
+        raw = fetch(url, 25).decode("utf-8", "replace")
+        cards = re.findall(r'<a href="(/store/sku/[^"]+)"><span class="book_author">(.*?)</span>\s*<span class="book_title">(.*?)</span></a>'
+                           r'(.*?)(?=<a href="/store/sku/|</table>)', raw, re.S)
+        if not cards:
+            break
+        for href, author, title, rest in cards:
+            url = urljoin(base, href)
+            author, title = _strip(author), _strip(title)
+            if url in seen or not artist_in(artist, author + " " + title):
+                continue
+            seen.add(url)
+            if not category_ok(category, author + " " + title, patterns):
+                continue
+            price = parse_price(_strip((re.search(r'class="book_price">(.*?)</span>', rest, re.S) or [None, ""])[1]))
+            img = re.search(r'src="\.\./(imagens/[^"]+)"', raw[max(0, raw.find(href) - 400): raw.find(href) + 200])
+            ref = _strip((re.search(r'class="book_sku">(.*?)</span>', rest, re.S) or [None, ""])[1])
+            results.append(make_item(artist, "Livraria Castro e Silva", (author + " — " + title).strip(" —"), url, price,
+                                     urljoin(base + "/store/", "../" + img.group(1)) if img else "", ref,
+                                     availability="Em stock na Livraria Castro e Silva", shipping="Alfarrabista em Lisboa"))
+        if len(results) >= limit:
+            break
+    return results[:limit]
+
+
+def search_livraria_bairro(artist, category, limit, fetch, patterns):
+    """Livraria do Bairro: pesquisa geral (tipo 6). A lista não mostra preço."""
+    base = "https://www.livrariadobairro.pt"
+    raw = fetch("%s/busca/6/1/%s" % (base, quote(artist).replace("%20", "+")), 25).decode("utf-8", "replace")
+    results, seen = [], set()
+    for blk in raw.split('<div class="card text-center janela_moldura">')[1:]:
+        t = re.search(r'<b>Titulo: </b>\s*<p class="linkdestaque"><a href="([^"]+)">(.*?)</a>', blk, re.S)
+        if not t or t.group(1) in seen:
+            continue
+        au = _strip((re.search(r'<b>Autor: </b>\s*<p class="linkdestaque"><a[^>]*>(.*?)</a>', blk, re.S) or [None, ""])[1])
+        title = _strip(t.group(2))
+        if not artist_in(artist, title + " " + au) or not category_ok(category, title + " " + au, patterns):
+            continue
+        seen.add(t.group(1))
+        img = re.search(r'data-src="([^"]+)"', blk)
+        results.append(make_item(artist, "Livraria do Bairro", title + (" — " + au if au else ""), t.group(1), None,
+                                 img.group(1) if img else "", "Autor: " + au if au else "",
+                                 availability="Na Livraria do Bairro (ver preço no site)", shipping="Livraria em Portugal"))
+    return results[:limit]

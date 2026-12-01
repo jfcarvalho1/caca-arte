@@ -22,5 +22,29 @@ class Alfarrabistas(unittest.TestCase):
         self.assertEqual((r[0]["url"], r[0]["price"]), ("https://l.com/almada-africano", 9.54))
 
 
+
+
+CS = ('<table id="list_items"><tr><td><a href="/store/sku/1308JC003/desenhos"><img class="book_thumb" border="0"src="../imagens/1308/1308JC003_0.jpg" /></a></td><td>'
+      '<a href="/store/sku/1308JC003/desenhos"><span class="book_author">ALMADA NEGREIROS. (José de)</span> <span class="book_title">DESENHOS.</span></a><br/>'
+      '<span class="book_price">Preço: €6 000</span><span class="book_sku">Ref: 1308JC003</span></td>'
+      '<td><a href="/store/sku/2/x"><span class="book_author"></span> <span class="book_title">NOTICIAS</span></a></td></tr></table>')
+BAIRRO = ('<div class="card text-center janela_moldura"><img class="capa150 lazy" data-src="https://b.pt/i.webp" />'
+          '<li class="list-group-item"><b>Titulo: </b> <p class="linkdestaque"><a href="https://b.pt/livro/detalhe/almada/1">ALMADA NEGREIROS</a></p></li>'
+          '<li><b>Autor: </b> <p class="linkdestaque"><a href="x">Rui Mario Goncalves</a></p></li></div>')
+
+
+class CastroBairro(unittest.TestCase):
+    def test_castro_silva(self):
+        pages = iter([CS.encode(), b"<table></table>"])
+        r = a.search_castro_silva("Almada Negreiros", "Todas", 60, lambda u, t=None: next(pages), {})
+        self.assertEqual(len(r), 1)
+        self.assertEqual(r[0]["price"], 6000.0)
+        self.assertTrue(r[0]["image"].endswith("/imagens/1308/1308JC003_0.jpg"))
+
+    def test_bairro(self):
+        r = a.search_livraria_bairro("Almada Negreiros", "Todas", 60, lambda u, t=None: BAIRRO.encode(), {})
+        self.assertEqual(r[0]["title"], "ALMADA NEGREIROS — Rui Mario Goncalves")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -38,7 +38,7 @@ import logging, os, hashlib
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = "0.4.9"
+VERSION = "0.4.10"
 import sys
 APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 (APP_DIR / "data").mkdir(exist_ok=True)
@@ -937,6 +937,8 @@ DIRECT_USED = {
     "Alfarrabista Caldeira": lambda a, c, l: adapters.search_woo_any(a, c, l, get, PATTERNS, "https://alfarrabistacaldeira.com", "Alfarrabista Caldeira"),
     "Alfarrabista Terra Média": lambda a, c, l: adapters.search_woo_html(a, c, l, get, PATTERNS, "https://alfarrabistaterramedia.pt", "Alfarrabista Terra Média"),
     "Livraria Ler com Gosto": lambda a, c, l: adapters.search_jumpseller(a, c, l, get, PATTERNS, "https://www.livraria-ler-com-gosto.com", "Livraria Ler com Gosto"),
+    "Livraria Castro e Silva": lambda a, c, l: adapters.search_castro_silva(a, c, l, get, PATTERNS),
+    "Livraria do Bairro": lambda a, c, l: adapters.search_livraria_bairro(a, c, l, get, PATTERNS),
     "2dehands": lambda a, c, l: adapters.search_marktplaats(a, c, l, get, PATTERNS, base="https://www.2dehands.be",
                                                           source="2dehands", country="Bélgica"),
 }
