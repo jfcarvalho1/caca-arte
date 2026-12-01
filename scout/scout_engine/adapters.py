@@ -679,7 +679,16 @@ def search_shopify_store(artist, category, limit, fetch, patterns, base, source)
             image = "https:" + image
         if not category_ok(category, text, patterns):
             continue
-        out.append(make_item(artist, source, p.get("title", ""), url, price, image, clean_text(p.get("body_html") or p.get("body") or ""),
+        title = p.get("title", "")
+        body_lines = [clean_text(html.unescape(re.sub(r"<[^>]+>", " ", x))) for x in
+                      re.split(r"<br\s*/?>|</p>|\n", p.get("body_html") or p.get("body") or "")]
+        body_lines = [x for x in body_lines if x]
+        if fold(title).strip() == fold(artist).strip() and body_lines:
+            # Lojas que usam só o nome do artista como título (ex.: Clube Rastro):
+            # junta a obra, a técnica e a medida que estão na descrição.
+            extra = [x for x in body_lines if fold(x).strip() != fold(artist).strip()][:3]
+            title = title + " — " + " · ".join(extra) if extra else title
+        out.append(make_item(artist, source, title, url, price, image, " · ".join(body_lines),
                              availability="Disponível na loja online"))
     out.sort(key=lambda x: (x["price"] is None, x["price"] or 0))
     return out[:limit]
