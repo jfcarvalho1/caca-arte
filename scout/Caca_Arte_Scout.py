@@ -38,7 +38,7 @@ import logging, os, hashlib
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = "0.4.12"
+VERSION = "0.4.13"
 import sys
 APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 (APP_DIR / "data").mkdir(exist_ok=True)
@@ -965,7 +965,7 @@ def source_method(source):
     return "motor de pesquisa (Bing/DuckDuckGo/Brave, site:" + SOURCE_DOMAINS.get(source, "?") + ")"
 
 
-def search_one(source, name, category, limit, warnings=None):
+def _search_one_raw(source, name, category, limit, warnings=None):
     """Consulta UMA fonte para UM artista. Excepção = falha técnica."""
     if source == "P55.art":
         # A P55 apresenta catálogos com mais de 50 obras; a paginação da
@@ -988,6 +988,17 @@ def search_one(source, name, category, limit, warnings=None):
             return search_external(name, category, source, limit)
     return search_external(name, category, source, limit)
 
+
+
+SOLD_TITLE = re.compile(
+    r"\b(vendid[oa]s?|n[ãa]o dispon[ií]vel|indispon[ií]vel|reservad[oa]|sold(?: out)?|"
+    r"out of stock|cole[cç]?[cç][ãa]o privada|private collection)\b", re.I)
+
+
+def search_one(*args, **kwargs):
+    """Só devolve artigos que ainda se podem comprar (sem vendidos/indisponíveis)."""
+    rows = _search_one_raw(*args, **kwargs)
+    return [r for r in rows if not SOLD_TITLE.search(" ".join(str(r.get(k) or "") for k in ("title", "availability")))]
 
 def canonical_key(raw_url):
     from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode

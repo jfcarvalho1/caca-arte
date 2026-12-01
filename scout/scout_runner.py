@@ -37,7 +37,9 @@ EXTRA_ARTISTS = DATA_DIR / "artistas_extra.json"
 # bloqueiam pedidos automáticos e só gastariam tempo.
 AREAS = {
     "Arte": ["Galeria São Mamede", "Underdogs Gallery", "Centro Português de Serigrafia",
-             "Art4All", "Culturas Galeria", "TWOART Gallery", "In7Artes", "Clube Rastro"],
+             "Art4All", "Culturas Galeria", "TWOART Gallery", "Clube Rastro"],
+    # In7Artes retirada (01-12-2026): páginas de obras sem venda online nem
+    # indicação de disponibilidade.
     # P55.art: a Cloudflare recusa servidores na nuvem (HTTP 403); a app lê a P55
     # directamente no iPhone/iPad. Galeria 111: sem loja e recusa o servidor.
     "Livros": ["Alfarrabista Manuel Ferreira", "Livraria Alfarrabista Liliana Queiroz", "Livraria Sá da Costa",
@@ -51,6 +53,71 @@ if os.environ.get("EBAY_APP_ID") and os.environ.get("EBAY_CERT_ID"):
     AREAS["Usados"].append("eBay")
 KEEP_FIELDS = ("artist", "title", "price", "price_text", "currency", "url", "image", "description",
                "source", "availability", "shipping", "listing_id", "published", "location")
+
+
+import re  # noqa: E402
+from concurrent.futures import ThreadPoolExecutor  # noqa: E402
+
+# Só obras/livros que ainda se podem comprar (pedido do utilizador, 01-12-2026).
+SOLD_TITLE = re.compile(
+    r"\b(vendid[oa]s?|n[ãa]o dispon[ií]vel|indispon[ií]vel|reservad[oa]|sold(?: out)?|"
+    r"out of stock|cole[cç]?[cç][ãa]o privada|private collection)\b", re.I)
+SOLD_PAGE = re.compile(
+    r'(schema\.org/(?:OutOfStock|SoldOut|Discontinued)|"availability"\s*:\s*"(?:https?://schema\.org/)?(?:OutOfStock|SoldOut)"'
+    r'|class="[^"]*\bstock out-of-stock\b|product:availability"\s+content="(?:oos|out of stock)"'
+    r'|<title>[^<]*\b(?:vendid[oa]|esgotad[oa]|sold)\b)', re.I)
+# Fontes cuja lista de pesquisa não garante que o artigo ainda está à venda:
+# confirma-se na própria ficha (no máximo uma vez por dia por artigo).
+VERIFY_SOURCES = {
+    "Livraria Sá da Costa", "Alfarrabista Manuel Ferreira", "Livraria Alfarrabista Liliana Queiroz",
+    "Livraria do Bairro", "Culturas Galeria", "Galeria São Mamede", "Khronos Bazaar", "Livraria Olisipo",
+    "Livraria Ler com Gosto", "Alfarrabista Terra Média", "Art4All", "Centro Português de Serigrafia",
+    "TWOART Gallery", "Livraria Candelabro", "Alfarrabista Caldeira",
+}
+KEEP_FAILED_DAYS = 3
+
+
+def is_sold_text(it):
+    return bool(SOLD_TITLE.search(" ".join(str(it.get(k) or "") for k in ("title", "availability"))))
+
+
+def page_says_unavailable(url):
+    """True = esgotado/vendido/removido; False = disponível; None = não deu para ver."""
+    try:
+        raw = app.get(url, 15).decode("utf-8", "replace")
+    except Exception as exc:  # noqa: BLE001
+        msg = str(exc)
+        return True if re.search(r"HTTP (404|410)\b", msg) else None
+    return bool(SOLD_PAGE.search(raw))
+
+
+def verify_items(items, old_items, run_at, budget_s=420):
+    started = time.time()
+    todo = []
+    for it in items:
+        if it.get("source") not in VERIFY_SOURCES:
+            continue
+        prev = old_items.get(it["key"]) or {}
+        chk = prev.get("checked_at", "")
+        if chk and (datetime.fromisoformat(run_at) - datetime.fromisoformat(chk)).total_seconds() < 20 * 3600:
+            it["checked_at"] = chk
+            continue
+        todo.append(it)
+    gone = set()
+
+    def work(it):
+        if time.time() - started > budget_s:
+            return it, None
+        return it, page_says_unavailable(it["url"])
+
+    with ThreadPoolExecutor(8) as ex:
+        for it, res in ex.map(work, todo):
+            if res is True:
+                gone.add(it["key"])
+            elif res is False:
+                it["checked_at"] = run_at
+    print(f"Fichas verificadas: {len(todo)}; indisponíveis retiradas: {len(gone)}")
+    return [it for it in items if it["key"] not in gone], len(gone)
 
 
 def now_iso():
@@ -144,6 +211,8 @@ def main():
                     k = key_of(r["url"])
                     item = {f: r.get(f) for f in KEEP_FIELDS if r.get(f) not in (None, "")}
                     item.update(key=k, area=area, artist=artist)
+                    if is_sold_text(item):
+                        continue
                     found.setdefault(k, item)
                 st["results"] += len(rows)
             status.append(st)
@@ -167,16 +236,24 @@ def main():
         # Fonte retirada das pesquisas: os anúncios dela saem da app.
         if prev.get("source") not in active_sources:
             continue
-        # A fonte não respondeu para este artista: manter o anúncio anterior.
+        # A fonte não respondeu para este artista: manter o anúncio anterior,
+        # mas só se foi visto nos últimos dias e não diz que está vendido.
         if (prev.get("source"), str(prev.get("artist", "")).casefold()) not in ok_pairs:
-            items.append(prev)
-            kept += 1
+            try:
+                age = (datetime.fromisoformat(run_at) - datetime.fromisoformat(prev.get("last_seen", run_at))).days
+            except ValueError:
+                age = 0
+            if age <= KEEP_FAILED_DAYS and not is_sold_text(prev):
+                items.append(prev)
+                kept += 1
+
+    items, removed_unavailable = verify_items(items, old_items, run_at)
 
     items.sort(key=lambda x: (x.get("first_seen", ""), x.get("price") or 0), reverse=True)
     out = {
         "app": "Caça à Arte Scout", "version": app.VERSION, "updated": run_at,
         "duration_s": round(time.time() - started), "artists": app.ARTISTS + extras,
-        "new_count": len(new_items), "status": status, "items": items,
+        "new_count": len(new_items), "removed_unavailable": removed_unavailable, "status": status, "items": items,
     }
     RESULTS.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"\n{len(items)} anúncios ({len(new_items)} novos, {kept} mantidos de fontes que falharam) em {out['duration_s']} s")
