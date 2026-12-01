@@ -646,7 +646,8 @@ def search_shopify_store(artist, category, limit, fetch, patterns, base, source)
         if len(rows) < 250:
             break
     if not products:
-        for q in dict.fromkeys([artist, fold(artist)]):
+        last = fold(artist).split()[-1] if fold(artist).split() else artist
+        for q in dict.fromkeys([artist, fold(artist), last]):
             try:
                 data = _get_json(fetch, f"{base}/search/suggest.json?q={quote(q)}&resources[type]=product&resources[limit]=10")
                 ok += 1
@@ -1366,6 +1367,9 @@ def search_abebooks(artist, category, limit, fetch, patterns, base="https://www.
         cost = re.search(r'data-csa-c-purchase-currency="EUR" data-csa-c-cost="([\d.]+)"(?: data-csa-c-shipping-cost="([\d.]+)")?', blk)
         seller = _strip((re.search(r'data-test-id="seller-info">(.*?)<span', blk, re.S) or [None, ""])[1])
         loc = _strip((re.search(r'data-test-id="seller-info">.*?<span[^>]*aria-hidden="true">,\s*(?:<!-- -->)?(.*?)</span>', blk, re.S) or [None, ""])[1])
+        # Sem vendedores da Alemanha, Bélgica e França (pedido do utilizador).
+        if re.search(r"Alemania|Alemanha|Germany|B[ée]lgica|Belgium|Francia|Fran[çc]a|France", loc, re.I):
+            continue
         img = re.search(r'<img[^>]*src="(https://pictures\.abebooks\.com/[^"]+)"', blk)
         ship = ("Portes: %s € (vendedor em %s)" % (cost.group(2), loc)) if cost and cost.group(2) else ("Vendedor em %s" % loc if loc else "")
         results.append(make_item(artist, source, title + (" — " + author if author else ""), urljoin(base, a.group(1)),
