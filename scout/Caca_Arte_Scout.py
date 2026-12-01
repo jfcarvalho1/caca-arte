@@ -38,7 +38,7 @@ import logging, os, hashlib
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = "0.4.10"
+VERSION = "0.4.11"
 import sys
 APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 (APP_DIR / "data").mkdir(exist_ok=True)
@@ -619,7 +619,7 @@ SOURCE_DOMAINS = {
     "Centro Português de Serigrafia": "cps.pt",
     "Art4All": "art4all.pt",
     "Culturas Galeria": "culturas.pt",
-    "Clube Rastro": "clubedearte.pt",
+    "Clube Rastro": "cluberastro.art",
     "MundoMolduras": "mundomolduras.com",
     "Galeria CNAP": "galeriadearte.pt",
     "Galeria Sete": "galeriasete.com",
@@ -671,8 +671,7 @@ SOURCE_DOMAINS = {
 # Organização funcional das fontes: arte, livros e classificados úteis para ambos.
 ART_SOURCES = [
     "P55.art", "Galeria São Mamede", "Underdogs Gallery", "Centro Português de Serigrafia",
-    "Art4All", "Culturas Galeria", "TWOART Gallery", "Galeria 111", "In7Artes",
-    "Bestnet Leilões", "Veritas Leilões",
+    "Art4All", "Culturas Galeria", "TWOART Gallery", "Galeria 111", "In7Artes", "Clube Rastro",
     "Artsy Buy Now", "Obras de Arte", "ArtMajeur Portugal", "Selency", "Pamono", "1stDibs",
 ]
 # Fontes retiradas das pesquisas em 22-11-2026: o endereço registado não abriu
@@ -680,7 +679,6 @@ ART_SOURCES = [
 # voltam à lista quando o endereço correcto for confirmado.
 DISABLED_SOURCES = {
     "Galerias de Edições Nacionais": "galeriasdeedicoesnacionais.pt não abre",
-    "Clube Rastro": "clubedearte.pt não abre",
     "MundoMolduras": "mundomolduras.com não abre",
     "Galeria CNAP": "galeriadearte.pt não abre",
     "Galeria Sete": "galeriasete.com não abre",
@@ -909,6 +907,7 @@ def search_external(artist, category, source, limit):
 
 DIRECT_ART = {
     "Underdogs Gallery": lambda a, c, l: adapters.search_shopify_store(a, c, l, get, PATTERNS, "https://www.under-dogs.net", "Underdogs Gallery"),
+    "Clube Rastro": lambda a, c, l: adapters.search_shopify_store(a, c, l, get, PATTERNS, "https://www.cluberastro.art", "Clube Rastro"),
     "TWOART Gallery": lambda a, c, l: adapters.search_woocommerce_store(a, c, l, get, PATTERNS, "https://twoart.net", "TWOART Gallery"),
     "Centro Português de Serigrafia": lambda a, c, l: adapters.search_cps(a, c, l, get, PATTERNS),
     "Art4All": lambda a, c, l: adapters.search_art4all(a, c, l, get, PATTERNS),
