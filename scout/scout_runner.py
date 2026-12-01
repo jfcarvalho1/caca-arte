@@ -40,9 +40,9 @@ AREAS = {
              "Art4All", "Culturas Galeria", "TWOART Gallery", "In7Artes"],
     # P55.art: a Cloudflare recusa servidores na nuvem (HTTP 403); a app lê a P55
     # directamente no iPhone/iPad. Galeria 111: sem loja e recusa o servidor.
-    "Livros": ["Alfarrabista Manuel Ferreira", "Livraria Alfarrabista Liliana Queiroz", "Livraria Sá da Costa"],
-    "Usados": ["OLX", "CustoJusto", "Wallapop", "Vinted", "Marktplaats",
+    "Livros": ["Alfarrabista Manuel Ferreira", "Livraria Alfarrabista Liliana Queiroz", "Livraria Sá da Costa",
                "Esconderijo dos Livros", "Alfarrabista Caldeira", "Alfarrabista Terra Média", "Livraria Ler com Gosto"],
+    "Usados": ["OLX", "CustoJusto", "Wallapop", "Vinted", "Marktplaats"],
 }
 # eBay só entra quando as chaves da API oficial estão configuradas (GitHub Secrets).
 if os.environ.get("EBAY_APP_ID") and os.environ.get("EBAY_CERT_ID"):
