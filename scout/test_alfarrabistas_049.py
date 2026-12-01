@@ -46,5 +46,25 @@ class CastroBairro(unittest.TestCase):
         self.assertEqual(r[0]["title"], "ALMADA NEGREIROS — Rui Mario Goncalves")
 
 
+
+
+OL = ('<div class="thumbnail equal-height"><a href="https://www.livraria-olisipo.com/product_info.php?products_id=5239&amp;osCsid=x">'
+      '<img src="images/thumbnails/thumb_1.jpg" alt=". ALMADA NEGREIROS. POESIA. Nº 41." /></a>'
+      '<span class="autor_obra"></span><p class="preco" itemprop="price" content="40.00">40.00€</div>')
+KH = ('<div class="book-box-title"> <a href="/detalhe/89058/12-desenhos-de-almada">12 DESENHOS DE ALMADA</a><br> <p style="x">Negreiros, Almada</p> </div>'
+      '<div class="book-box-body"><a href="/detalhe/89058/12-desenhos-de-almada"><img src="/static/42603.png"></a></div>'
+      '<div class="book-box-footer">80,00€ + <a href="#">PORTES</a></div>')
+
+
+class OlisipoKhronos(unittest.TestCase):
+    def test_olisipo(self):
+        r = a.search_olisipo("Almada Negreiros", "Todas", 60, lambda u, t=None: OL.encode(), {})
+        self.assertEqual((r[0]["price"], r[0]["url"]), (40.0, "https://www.livraria-olisipo.com/product_info.php?products_id=5239"))
+
+    def test_khronos_nome_invertido(self):
+        r = a.search_khronos("Almada Negreiros", "Todas", 60, lambda u, t=None, data=None: KH.encode(), {})
+        self.assertEqual((r[0]["price"], r[0]["image"]), (80.0, "https://www.khronosbazaar.pt/static/42603.png"))
+
+
 if __name__ == "__main__":
     unittest.main()

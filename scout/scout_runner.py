@@ -42,7 +42,8 @@ AREAS = {
     # directamente no iPhone/iPad. Galeria 111: sem loja e recusa o servidor.
     "Livros": ["Alfarrabista Manuel Ferreira", "Livraria Alfarrabista Liliana Queiroz", "Livraria Sá da Costa",
                "Esconderijo dos Livros", "Alfarrabista Caldeira", "Alfarrabista Terra Média", "Livraria Ler com Gosto",
-               "Livraria Castro e Silva", "Livraria do Bairro"],
+               "Livraria Castro e Silva", "Livraria do Bairro", "Livraria Ultramarina", "Manuseado",
+               "Livraria Candelabro", "Doutro Tempo", "Livraria Olisipo", "Khronos Bazaar"],
     "Usados": ["OLX", "CustoJusto", "Wallapop", "Vinted", "Marktplaats"],
 }
 # eBay só entra quando as chaves da API oficial estão configuradas (GitHub Secrets).
