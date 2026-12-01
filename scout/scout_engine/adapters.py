@@ -665,7 +665,7 @@ def search_shopify_store(artist, category, limit, fetch, patterns, base, source)
         text = " ".join(str(p.get(k, "")) for k in ("title", "body_html", "body", "vendor", "product_type"))
         if not artist_in(artist, text):
             continue
-        if "variants" in p:
+        if "variants" in p and "handle" in p and any("available" in v for v in p.get("variants") or []):
             variants = [v for v in p.get("variants") or [] if v.get("available")]
             if not variants:
                 continue
