@@ -125,6 +125,17 @@ INCM_ART = re.compile(r"desenho|serigraf|litograf|gravura|reprodu|pintur|pintor|
                       r"\bpasta\b|ilustra|azulejo|escultur|cat[aá]logo|exposi[cç]|camonian|fotograf|retrato|tapeçaria|"
                       r"museu|gulbenkian|modernis|surreal|desenhos", re.I)
 INCM_QUERIES = ["Imprensa Nacional Casa da Moeda", "Imprensa Nacional", "INCM", "Variações Camonianas"]
+# Pesquisas por técnica (as palavras podem aparecer por qualquer ordem no anúncio).
+INCM_TECH_QUERIES = ["Imprensa Nacional serigrafia", "Casa da Moeda serigrafia", "INCM serigrafia",
+                     "Imprensa Nacional litografia", "Casa da Moeda litografia", "Casa da Moeda gravura",
+                     "Imprensa Nacional gravura", "INCM litografia"]
+INCM_TECH_SOURCES = ["OLX", "CustoJusto", "Vinted", "Wallapop", "IberLibro / AbeBooks"]
+
+
+def _all_words_in(query, text):
+    from scout_engine.adapters import fold
+    t = fold(text)
+    return all(w in t for w in fold(query).split())
 INCM_SOURCES = ["OLX", "CustoJusto", "Vinted", "Wallapop", "Livraria Castro e Silva", "Livraria Olisipo",
                 "Livraria Ler com Gosto", "Livraria Candelabro", "In-Libris", "IberLibro / AbeBooks",
                 "Alfarrabista Manuel Ferreira", "Livraria Alfarrabista Liliana Queiroz", "Livraria Sá da Costa",
@@ -302,17 +313,30 @@ def main():
     # Imprensa Nacional-Casa da Moeda: tudo o que seja arte impressa por eles, de qualquer artista.
     if not args.so_extra:
         st = {"area": "Usados", "source": "Imprensa Nacional (pesquisa)", "ok": 0, "failed": 0, "results": 0, "errors": []}
-        for query in INCM_QUERIES:
-            for source in INCM_SOURCES:
+        from scout_engine import adapters as _ad
+        plan = [(q, s) for q in INCM_QUERIES for s in INCM_SOURCES] + \
+               [(q, s) for q in INCM_TECH_QUERIES for s in INCM_TECH_SOURCES]
+        for query, source in plan:
                 if time.time() - started > args.max_minutos * 60:
                     break
+                tech = query in INCM_TECH_QUERIES
+                orig = _ad.artist_in
+                orig_app = getattr(app, "artist_in", None)
                 try:
+                    if tech:  # todas as palavras, por qualquer ordem
+                        _ad.artist_in = _all_words_in
+                        if hasattr(app, "artist_in"):
+                            app.artist_in = _all_words_in
                     rows = app.search_one(source, query, "Todas", 60, [])
                 except Exception as exc:
                     st["failed"] += 1
                     if len(st["errors"]) < 3:
                         st["errors"].append(f"{source}/{query}: {type(exc).__name__}: {str(exc)[:120]}")
                     continue
+                finally:
+                    _ad.artist_in = orig
+                    if orig_app is not None:
+                        app.artist_in = orig_app
                 st["ok"] += 1
                 ok_pairs.add((source, query.casefold()))
                 for r in rows:

@@ -144,7 +144,7 @@ async function load(force) {
   a.innerHTML = '<option value="">Todos os artistas</option>' + (DATA.artists || []).map(n => `<option>${esc(n)}</option>`).join("");
   a.value = cur;
   const t = $("tipo"), tcur = t.value || restore().tipo || "";
-  if (tcur) { t.innerHTML = `<option value="">Todos os tipos</option><option>${esc(tcur)}</option>`; t.value = tcur; }
+  if (tcur) { t.innerHTML = `<option value="">Todos os tipos</option><option value="${esc(tcur)}">${esc(tcur)}</option>`; t.value = tcur; }
   render();
   loadP55(force);
 }
@@ -189,10 +189,10 @@ function filtered() {
   // Tipo de obra: só nos Usados
   const tsel = $("tipo"), tprev = tsel.value;
   if (area === "Usados") {
-    const have = new Set(rows.map(it => it.tipo || "Outros"));
-    const tipos = TIPOS.filter(t => have.has(t));
-    tsel.innerHTML = '<option value="">Todos os tipos</option>' + tipos.map(t => `<option>${esc(t)}</option>`).join("");
-    tsel.value = tipos.includes(tprev) ? tprev : "";
+    // todos os tipos aparecem sempre, com o número de anúncios de cada um
+    const count = {}; rows.forEach(it => { const t = it.tipo || "Outros"; count[t] = (count[t] || 0) + 1; });
+    tsel.innerHTML = '<option value="">Todos os tipos</option>' + TIPOS.map(t => `<option value="${esc(t)}">${esc(t)} (${count[t] || 0})</option>`).join("");
+    tsel.value = TIPOS.includes(tprev) ? tprev : "";
     if (tsel.value) rows = rows.filter(it => (it.tipo || "Outros") === tsel.value);
   }
   // fontes da área para o filtro
