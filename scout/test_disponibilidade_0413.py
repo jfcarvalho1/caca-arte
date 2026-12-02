@@ -23,3 +23,18 @@ class SoDisponiveis(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TipoEImprensaNacional(unittest.TestCase):
+    def test_tipos(self):
+        self.assertEqual(r.tipo_of({"title": "Júlio Pomar serigrafia assinada 45/100"}), "Serigrafia")
+        self.assertEqual(r.tipo_of({"title": "Óleo sobre tela 50x60"}), "Pintura")
+        self.assertEqual(r.tipo_of({"title": "Prato Bordalo Pinheiro em faiança"}), "Cerâmica e azulejo")
+        self.assertEqual(r.tipo_of({"title": "50 Desenhos Júlio Resende INCM"}), "Reprodução ou cartaz")
+
+    def test_incm_arte_sim_leis_e_moedas_nao(self):
+        self.assertTrue(r.is_incm({"title": "Variações Camonianas - Imprensa Nacional Casa da Moeda, pasta com serigrafias"}))
+        self.assertTrue(r.is_incm({"title": "Livro 50 Desenhos – Júlio Resende (INCM)"}))
+        self.assertFalse(r.is_incm({"title": "Código Civil anotado - Imprensa Nacional"}))
+        self.assertFalse(r.is_incm({"title": "Moedas 2 euros Casa da Moeda proof"}))
+        self.assertTrue(r.is_incm({"title": "Variações Camonianas, pasta"}, from_collection=True))

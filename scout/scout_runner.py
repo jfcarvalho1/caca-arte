@@ -78,6 +78,86 @@ VERIFY_SOURCES = {
 KEEP_FAILED_DAYS = 3
 
 
+# --------------------------------------------------------------------------
+# Tipo de obra (filtro "Tipo" na app) e Imprensa Nacional-Casa da Moeda (0.4.15)
+# --------------------------------------------------------------------------
+TIPOS = [
+    ("Escultura", r"escultura|sculpture|bronze|estatueta"),
+    ("Cerâmica e azulejo", r"cer[aâ]mica|azulejo|fai[aâ]n[cç]a|porcelana|ceramic|painel de azulejo"),
+    ("Serigrafia", r"serigraf|silk ?screen|screen ?print|serigraph"),
+    ("Litografia", r"litograf|lithograph"),
+    ("Gravura", r"gravura|[aá]gua[- ]forte|xilogravura|linogravura|calcogravura|etching|engraving|ponta[- ]seca|aquatinta"),
+    ("Tapeçaria", r"tape[cç]aria|tapestry|arraiolos"),
+    ("Reprodução ou cartaz", r"reprodu[cç]|fac[- ]?s[ií]mile|poster|cartaz|affiche|offset|gicl[eé]e|impress[aã]o digital|estampas?\b|postais?\b"),
+    ("Livro ou catálogo", r"\blivros?\b|cat[aá]logo|monografia|\bedi[cç][aã]o\b|isbn|\bbook|\bp[aá]ginas\b|\bpp\.|brochado|encaderna|\bobra completa|revista|exemplar"),
+    ("Pintura", r"pintura|[oó]leo|acr[ií]lico|guache|gouache|aguarela|watercolou?r|oil on|t[eé]cnica mista|mixed media|tinta sobre tela"),
+    ("Desenho", r"desenho|drawing|grafite|carv[aã]o|tinta[- ]da[- ]china|l[aá]pis|pastel|sanguínea"),
+    ("Fotografia", r"fotografia|photograph"),
+]
+TIPOS_RE = [(n, re.compile(rx, re.I)) for n, rx in TIPOS]
+
+
+def tipo_of(it):
+    text = " ".join(str(it.get(k) or "") for k in ("title", "description"))
+    title = str(it.get("title") or "")
+    found = ""
+    for name, rx in TIPOS_RE:      # o título manda; a descrição só desempata
+        if rx.search(title):
+            found = name
+            break
+    if not found:
+        for name, rx in TIPOS_RE:
+            if rx.search(text[:500]):
+                found = name
+                break
+    # A Imprensa Nacional imprime: "desenhos"/"pinturas" dela são reproduções, não originais.
+    if found in ("Desenho", "Pintura") and INCM_RE.search(text):
+        return "Reprodução ou cartaz"
+    return found or ("Livro ou catálogo" if it.get("area") == "Livros" else "Outros")
+
+
+INCM_RE = re.compile(r"imprensa\s+nacional|\bincm\b|\bi\.\s?n\.\s?c\.\s?m\b|casa\s+da\s+moeda", re.I)
+INCM_COLLECTIONS_RE = re.compile(r"varia[cç][oõ]es\s+camonianas", re.I)
+INCM_NO = re.compile(r"di[aá]rio da rep[uú]blica|\bc[oó]digo\b|legisla[cç]|\bdecreto|regulamento|\bimpresso|formul[aá]rio|"
+                     r"\bmoedas\b|moeda (?:comemorativa|de \d|de cole|de prata|de ouro)|numism|cunhagem|\bproof\b|\bbnc\b|"
+                     r"carteira (?:anual|de moedas)|\bselos?\b|filatel", re.I)
+INCM_ART = re.compile(r"desenho|serigraf|litograf|gravura|reprodu|pintur|pintor|\barte\b|artista|aguarela|estampa|[aá]lbum|"
+                      r"\bpasta\b|ilustra|azulejo|escultur|cat[aá]logo|exposi[cç]|camonian|fotograf|retrato|tapeçaria|"
+                      r"museu|gulbenkian|modernis|surreal|desenhos", re.I)
+INCM_QUERIES = ["Imprensa Nacional Casa da Moeda", "Imprensa Nacional", "INCM", "Variações Camonianas"]
+INCM_SOURCES = ["OLX", "CustoJusto", "Vinted", "Wallapop", "Livraria Castro e Silva", "Livraria Olisipo",
+                "Livraria Ler com Gosto", "Livraria Candelabro", "In-Libris", "IberLibro / AbeBooks",
+                "Alfarrabista Manuel Ferreira", "Livraria Alfarrabista Liliana Queiroz", "Livraria Sá da Costa",
+                "Esconderijo dos Livros", "Manuseado", "Livraria Ultramarina"]
+KNOWN_ARTISTS = ["Almada Negreiros", "Vieira da Silva", "Amadeo de Souza-Cardoso", "Amadeo", "Malangatana", "Mário Eloy",
+                 "Dominguez Alvarez", "Lima de Freitas", "Artur Bual", "Graça Morais", "Menez", "Jorge Barradas",
+                 "Carlos Botelho", "Bernardo Marques", "Stuart Carvalhais", "Rafael Bordalo Pinheiro", "Columbano",
+                 "Abel Manta", "Sarah Affonso", "Querubim Lapa", "Marcelino Vespeira", "Mário Cesariny", "Eduardo Nery",
+                 "Júlio Pomar", "Rogério Ribeiro", "Manuel Lapa", "Mily Possoz", "Ofélia Marques", "Dórdio Gomes",
+                 "Sá Nogueira", "Hogan", "Pedro Chorão", "Nikias Skapinakis", "António Dacosta", "Eduardo Viana",
+                 "José Malhoa", "Silva Porto", "Henrique Pousão", "Roque Gameiro", "Alberto de Souza", "Mário Botas",
+                 "Ângelo de Sousa", "Jorge Vieira", "Charrua", "Bartolomeu Cid dos Santos", "Fernando Lemos",
+                 "Maria Keil", "Manuel Cabanas", "Fausto Sampaio", "Lagoa Henriques", "Siza Vieira",
+                 "Teixeira Lopes", "Martins Correia", "Isabel Laginhart", "Jaime Isidoro", "Armando Alves"]
+
+
+def is_incm(it, from_collection=False):
+    text = " ".join(str(it.get(k) or "") for k in ("title", "description"))
+    if INCM_NO.search(str(it.get("title") or "")):
+        return False
+    if not (INCM_RE.search(text) or (from_collection and INCM_COLLECTIONS_RE.search(text))):
+        return False
+    return bool(INCM_ART.search(text) or INCM_COLLECTIONS_RE.search(text) or detect_artist(text))
+
+
+def detect_artist(text, artists=()):
+    from scout_engine.adapters import artist_in
+    for a in list(artists) + KNOWN_ARTISTS:
+        if len(a) > 6 and artist_in(a, text):
+            return a
+    return ""
+
+
 def is_sold_text(it):
     return bool(SOLD_TITLE.search(" ".join(str(it.get(k) or "") for k in ("title", "availability"))))
 
@@ -219,6 +299,40 @@ def main():
             status.append(st)
             print(f"{area:7} {source:40} ok={st['ok']:3} falhas={st['failed']:3} resultados={st['results']}")
 
+    # Imprensa Nacional-Casa da Moeda: tudo o que seja arte impressa por eles, de qualquer artista.
+    if not args.so_extra:
+        st = {"area": "Usados", "source": "Imprensa Nacional (pesquisa)", "ok": 0, "failed": 0, "results": 0, "errors": []}
+        for query in INCM_QUERIES:
+            for source in INCM_SOURCES:
+                if time.time() - started > args.max_minutos * 60:
+                    break
+                try:
+                    rows = app.search_one(source, query, "Todas", 60, [])
+                except Exception as exc:
+                    st["failed"] += 1
+                    if len(st["errors"]) < 3:
+                        st["errors"].append(f"{source}/{query}: {type(exc).__name__}: {str(exc)[:120]}")
+                    continue
+                st["ok"] += 1
+                ok_pairs.add((source, query.casefold()))
+                for r in rows:
+                    if not r.get("url"):
+                        continue
+                    k = key_of(r["url"])
+                    item = {f: r.get(f) for f in KEEP_FIELDS if r.get(f) not in (None, "")}
+                    if is_sold_text(item) or not is_incm(item, from_collection=INCM_COLLECTIONS_RE.search(query) is not None):
+                        continue
+                    text = " ".join(str(item.get(x) or "") for x in ("title", "description"))
+                    item.update(key=k, area="Usados", query=query, incm=True,
+                                artist=detect_artist(text, artists) or "Vários / outros")
+                    if k in found:
+                        found[k]["incm"] = True
+                    else:
+                        found[k] = item
+                        st["results"] += 1
+        status.append(st)
+        print(f"Usados  Imprensa Nacional (pesquisa)             ok={st['ok']:3} falhas={st['failed']:3} resultados={st['results']}")
+
     items, new_items = [], []
     for k, it in found.items():
         prev = old_items.get(k)
@@ -239,7 +353,7 @@ def main():
             continue
         # A fonte não respondeu para este artista: manter o anúncio anterior,
         # mas só se foi visto nos últimos dias e não diz que está vendido.
-        if (prev.get("source"), str(prev.get("artist", "")).casefold()) not in ok_pairs:
+        if (prev.get("source"), str(prev.get("query") or prev.get("artist", "")).casefold()) not in ok_pairs:
             try:
                 age = (datetime.fromisoformat(run_at) - datetime.fromisoformat(prev.get("last_seen", run_at))).days
             except ValueError:
@@ -249,6 +363,10 @@ def main():
                 kept += 1
 
     items, removed_unavailable = verify_items(items, old_items, run_at)
+    for it in items:
+        it["tipo"] = tipo_of(it)
+        if it.get("incm") or is_incm(it):
+            it["incm"] = True
 
     items.sort(key=lambda x: (x.get("first_seen", ""), x.get("price") or 0), reverse=True)
     out = {

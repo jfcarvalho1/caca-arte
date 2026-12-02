@@ -23,6 +23,7 @@ h1{font-size:20px;margin:0;letter-spacing:.2px}h1 b{color:var(--gold)}
 .tab{flex:1;min-width:80px;padding:9px 6px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-weight:600;font-size:14px}
 .tab.on{background:var(--gold);color:#1a1300;border-color:var(--gold)}
 .row{display:flex;gap:8px;flex-wrap:wrap}
+[hidden]{display:none!important}
 select,input{flex:1;min-width:130px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:15px}
 .chips{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .chip{font-size:13px;padding:6px 10px;border-radius:20px;border:1px solid var(--line);background:var(--panel);color:var(--text)}
@@ -76,6 +77,10 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{padding:4px 3px
     <input id="q" type="search" placeholder="Filtrar: título, técnica, fonte…" aria-label="Filtrar">
     <select id="source" aria-label="Fonte"><option value="">Todas as fontes</option></select>
   </div>
+  <div class="row usados-only" style="margin-top:8px">
+    <select id="tipo" aria-label="Tipo"><option value="">Todos os tipos</option></select>
+    <button class="chip" id="incmBtn" title="Edições de arte da Imprensa Nacional-Casa da Moeda">Imprensa Nacional</button>
+  </div>
   <div class="chips">
     <button class="chip" id="onlyNew">Só novidades</button>
     <button class="chip" id="withPrice">Só com preço</button>
@@ -110,14 +115,15 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{padding:4px 3px
 const REPO = "jfcarvalho1/caca-arte";
 const PAGE = 60;
 let P55 = [], p55State = "";
-let DATA = {items: [], status: []}, area = "Arte", shown = PAGE, onlyNew = false, withPrice = false, maxPrice = null;
+let DATA = {items: [], status: []}, area = "Arte", shown = PAGE, onlyNew = false, withPrice = false, maxPrice = null, incm = false;
+const TIPOS = ["Serigrafia", "Litografia", "Gravura", "Pintura", "Desenho", "Escultura", "Cerâmica e azulejo", "Tapeçaria", "Fotografia", "Reprodução ou cartaz", "Livro ou catálogo", "Outros"];
 const $ = id => document.getElementById(id);
 const fold = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtDate = iso => { try { return new Date(iso).toLocaleDateString("pt-PT", {day:"2-digit", month:"short"}); } catch(e) { return ""; } };
 const eur = v => v == null ? "Preço sob consulta" : v.toLocaleString("pt-PT", {style:"currency", currency:"EUR", maximumFractionDigits: v % 1 ? 2 : 0});
-function save() { try { localStorage.setItem("caf", JSON.stringify({area, artist:$("artist").value, sort:$("sort").value, onlyNew, withPrice, maxPrice, source:$("source").value})); } catch(e) {} }
-function restore() { try { const s = JSON.parse(localStorage.getItem("caf") || "{}"); if (s.area) area = s.area; onlyNew = !!s.onlyNew; withPrice = !!s.withPrice; maxPrice = s.maxPrice ?? null; return s; } catch(e) { return {}; } }
+function save() { try { localStorage.setItem("caf", JSON.stringify({area, artist:$("artist").value, sort:$("sort").value, onlyNew, withPrice, maxPrice, source:$("source").value, tipo:$("tipo").value, incm})); } catch(e) {} }
+function restore() { try { const s = JSON.parse(localStorage.getItem("caf") || "{}"); if (s.area) area = s.area; onlyNew = !!s.onlyNew; withPrice = !!s.withPrice; maxPrice = s.maxPrice ?? null; incm = !!s.incm; return s; } catch(e) { return {}; } }
 
 async function load(force) {
   $("upd").textContent = "a actualizar…";
@@ -137,6 +143,8 @@ async function load(force) {
   const a = $("artist"), cur = a.value || restore().artist || "";
   a.innerHTML = '<option value="">Todos os artistas</option>' + (DATA.artists || []).map(n => `<option>${esc(n)}</option>`).join("");
   a.value = cur;
+  const t = $("tipo"), tcur = t.value || restore().tipo || "";
+  if (tcur) { t.innerHTML = `<option value="">Todos os tipos</option><option>${esc(tcur)}</option>`; t.value = tcur; }
   render();
   loadP55(force);
 }
@@ -169,14 +177,30 @@ async function loadP55(force) {
 }
 
 function filtered() {
-  const q = fold($("q").value), art = $("artist").value, src = $("source").value;
+  const q = fold($("q").value), src = $("source").value;
   const lastRun = DATA.updated;
-  let rows = DATA.items.concat(P55).filter(it => it.area === area);
+  const useIncm = area === "Usados" && incm;
+  let rows = useIncm ? DATA.items.filter(it => it.incm) : DATA.items.concat(P55).filter(it => it.area === area);
+  // Imprensa Nacional: os artistas vêm dos próprios anúncios (todos, não só os seguidos)
+  const asel = $("artist"), aprev = asel.value;
+  const names = useIncm ? [...new Set(rows.map(it => it.artist))].sort((x, y) => x.localeCompare(y, "pt")) : (DATA.artists || []);
+  asel.innerHTML = '<option value="">Todos os artistas</option>' + names.map(n => `<option>${esc(n)}</option>`).join("");
+  asel.value = names.includes(aprev) ? aprev : "";
+  // Tipo de obra: só nos Usados
+  const tsel = $("tipo"), tprev = tsel.value;
+  if (area === "Usados") {
+    const have = new Set(rows.map(it => it.tipo || "Outros"));
+    const tipos = TIPOS.filter(t => have.has(t));
+    tsel.innerHTML = '<option value="">Todos os tipos</option>' + tipos.map(t => `<option>${esc(t)}</option>`).join("");
+    tsel.value = tipos.includes(tprev) ? tprev : "";
+    if (tsel.value) rows = rows.filter(it => (it.tipo || "Outros") === tsel.value);
+  }
   // fontes da área para o filtro
   const sources = [...new Set(rows.map(it => it.source))].sort((x, y) => x.localeCompare(y, "pt"));
   const sel = $("source"), prev = sel.value;
   sel.innerHTML = '<option value="">Todas as fontes</option>' + sources.map(s => `<option>${esc(s)}</option>`).join("");
   sel.value = sources.includes(prev) ? prev : "";
+  const art = $("artist").value;
   if (art) rows = rows.filter(it => it.artist === art);
   if (sel.value) rows = rows.filter(it => it.source === sel.value);
   if (q) rows = rows.filter(it => fold(it.title + " " + it.description + " " + it.source + " " + it.artist).includes(q));
@@ -198,12 +222,14 @@ const isRecent = it => it.first_seen && (Date.now() - new Date(it.first_seen)) <
 function render() {
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.area === area));
   $("onlyNew").classList.toggle("on", onlyNew);
+  document.querySelectorAll(".usados-only").forEach(e => e.hidden = area !== "Usados");
+  $("incmBtn").classList.toggle("on", incm);
   $("withPrice").classList.toggle("on", withPrice);
   $("maxPriceBtn").classList.toggle("on", !!maxPrice);
   $("maxPriceBtn").textContent = maxPrice ? "Até " + eur(maxPrice) : "Preço máximo";
   const rows = filtered();
   const newN = rows.filter(isRecent).length;
-  $("info").innerHTML = rows.length + " anúncios" + (newN ? ` · ${newN} novos nos últimos 3 dias` : "") +
+  $("info").innerHTML = (area === "Usados" && incm ? "<b>Imprensa Nacional-Casa da Moeda</b> · " : "") + rows.length + " anúncios" + (newN ? ` · ${newN} novos nos últimos 3 dias` : "") +
     (area === "Arte" && p55State === "bloqueado" ? ' · <a style="color:var(--gold)" href="https://www.p55.art/" target="_blank" rel="noopener">P55 só no site ↗</a>' : "") +
     (area === "Arte" && !p55State ? " · a ler a P55…" : "");
   $("grid").innerHTML = rows.length ? rows.slice(0, shown).map(card).join("") :
@@ -216,11 +242,12 @@ function card(it) {
   const prev = it.previous_price != null && it.previous_price !== it.price ? `<s>${eur(it.previous_price)}</s>` : "";
   return `<a class="card" href="${esc(it.url)}" target="_blank" rel="noopener">${isRecent(it) ? '<span class="badge">NOVO</span>' : ""}${img}
     <div class="body"><div class="price">${eur(it.price)}${prev}</div><div class="title">${esc(it.title)}</div>
-    <div class="meta">${esc(it.artist)} · ${esc(it.source)}<br>${it.published ? "publicado " + fmtDate(it.published) : "visto " + fmtDate(it.first_seen)}${it.location ? " · " + esc(it.location) : ""}</div></div></a>`;
+    <div class="meta">${esc(it.artist)} · ${esc(it.source)}${area === "Usados" && it.tipo && it.tipo !== "Outros" ? " · " + esc(it.tipo) : ""}<br>${it.published ? "publicado " + fmtDate(it.published) : "visto " + fmtDate(it.first_seen)}${it.location ? " · " + esc(it.location) : ""}</div></div></a>`;
 }
 
 document.querySelectorAll(".tab").forEach(b => b.onclick = () => { area = b.dataset.area; shown = PAGE; $("source").value = ""; render(); scrollTo(0, 0); });
-["artist", "sort", "source"].forEach(id => $(id).onchange = () => { shown = PAGE; render(); });
+$("incmBtn").onclick = () => { incm = !incm; shown = PAGE; $("artist").value = ""; $("source").value = ""; render(); scrollTo(0, 0); };
+["artist", "sort", "source", "tipo"].forEach(id => $(id).onchange = () => { shown = PAGE; render(); });
 $("q").oninput = () => { shown = PAGE; render(); };
 $("more").onclick = () => { shown += PAGE; render(); };
 $("onlyNew").onclick = () => { onlyNew = !onlyNew; shown = PAGE; render(); };
