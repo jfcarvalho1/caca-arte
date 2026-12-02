@@ -624,7 +624,6 @@ SOURCE_DOMAINS = {
     "Galeria Nicolau Nasoni": "galerianicolaunasoni.pt",
     "MundoMolduras": "mundomolduras.com",
     "Galeria CNAP": "galeriadearte.pt",
-    "Galeria Sete": "galeriasete.com",
     "A23 Galeria de Arte": "a23.pt",
     "Colectivo Besta": "colectivobesta.com",
     "TWOART Gallery": "twoart.net",
@@ -682,7 +681,6 @@ DISABLED_SOURCES = {
     "Galerias de Edições Nacionais": "galeriasdeedicoesnacionais.pt não abre",
     "MundoMolduras": "mundomolduras.com não abre",
     "Galeria CNAP": "galeriadearte.pt não abre",
-    "Galeria Sete": "galeriasete.com não abre",
     "A23 Galeria de Arte": "a23.pt não abre",
     "Colectivo Besta": "colectivobesta.com não abre",
 }
