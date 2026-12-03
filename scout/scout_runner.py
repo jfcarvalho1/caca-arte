@@ -76,6 +76,8 @@ VERIFY_SOURCES = {
     "TWOART Gallery", "Livraria Candelabro", "Alfarrabista Caldeira",
 }
 KEEP_FAILED_DAYS = 3
+# Artistas pesquisados só em algumas secções (os restantes: em todas).
+ARTIST_AREAS = {"Mário Cesariny": ("Livros", "Usados")}
 
 
 # --------------------------------------------------------------------------
@@ -285,6 +287,8 @@ def main():
         for source in sources:
             st = {"area": area, "source": source, "ok": 0, "failed": 0, "results": 0, "errors": []}
             for artist in artists:
+                if area not in ARTIST_AREAS.get(artist, (area,)):
+                    continue
                 if time.time() - started > args.max_minutos * 60:
                     st["errors"].append("tempo máximo atingido")
                     break
