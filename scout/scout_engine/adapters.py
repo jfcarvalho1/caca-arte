@@ -996,6 +996,8 @@ def search_vinted(artist, category, limit, fetch, patterns):
 # Sem Alemanha, Bélgica e França (pedido do utilizador em 30-11-2026).
 EBAY_MARKETPLACES = (("EBAY_ES", "eBay Espanha"), ("EBAY_IT", "eBay Itália"), ("EBAY_GB", "eBay Reino Unido"))
 _EBAY_TOKEN = {}
+# Categoria "Livros, revistas e BD" em cada eBay (para a área Livros).
+EBAY_BOOK_CATS = {"EBAY_ES": "267", "EBAY_IT": "267", "EBAY_GB": "266"}
 
 
 def ebay_token(fetch, app_id, cert_id):
@@ -1014,7 +1016,7 @@ def ebay_token(fetch, app_id, cert_id):
     return d["access_token"]
 
 
-def search_ebay(artist, category, limit, fetch, patterns, app_id, cert_id):
+def search_ebay(artist, category, limit, fetch, patterns, app_id, cert_id, books=False):
     if not (app_id and cert_id):
         raise RuntimeError("eBay sem chaves da API (EBAY_APP_ID / EBAY_CERT_ID)")
     token = ebay_token(fetch, app_id, cert_id)
@@ -1022,6 +1024,8 @@ def search_ebay(artist, category, limit, fetch, patterns, app_id, cert_id):
     for market, label in EBAY_MARKETPLACES:
         url = ("https://api.ebay.com/buy/browse/v1/item_summary/search?q=%s&limit=100"
                "&filter=deliveryCountry:PT" % quote('"%s"' % artist))
+        if books:
+            url += "&category_ids=" + EBAY_BOOK_CATS[market]
         d = json.loads(fetch(url, 25, extra_headers={
             "Authorization": "Bearer " + token, "X-EBAY-C-MARKETPLACE-ID": market,
             "X-EBAY-C-ENDUSERCTX": "contextualLocation=country=PT"}).decode("utf-8", "replace"))

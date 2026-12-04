@@ -52,6 +52,7 @@ AREAS = {
 # eBay só entra quando as chaves da API oficial estão configuradas (GitHub Secrets).
 if os.environ.get("EBAY_APP_ID") and os.environ.get("EBAY_CERT_ID"):
     AREAS["Usados"].append("eBay")
+    AREAS["Livros"].append("eBay Livros")  # só a categoria de livros do eBay
 KEEP_FIELDS = ("artist", "title", "price", "price_text", "currency", "url", "image", "description",
                "source", "availability", "shipping", "listing_id", "published", "location")
 
