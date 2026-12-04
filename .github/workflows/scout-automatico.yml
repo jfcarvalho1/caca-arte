@@ -2,12 +2,15 @@ name: Scout automático
 
 # Corre a Caça à Arte Scout nos servidores do GitHub e actualiza docs/data,
 # que a app do iPhone/iPad lê.
-#  - automaticamente de 6 em 6 horas;
+#  - automaticamente às 6:30 e às 17:30 (hora de Lisboa, também no horário de verão);
 #  - manualmente (separador Actions > Scout automático > Run workflow);
 #  - quando o dono do repositório abre um pedido (issue) "Pesquisar: Nome".
 on:
   schedule:
-    - cron: "17 5,11,17,23 * * *"
+    # O GitHub usa hora UTC. Primeira linha = 6:30/17:30 no horário de inverno,
+    # segunda = no horário de verão; o passo "hora" deixa seguir só a certa.
+    - cron: "30 6,17 * * *"
+    - cron: "30 5,16 * * *"
   workflow_dispatch:
     inputs:
       artista:
@@ -33,11 +36,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  hora:
+    runs-on: ubuntu-latest
+    outputs:
+      ok: ${{ steps.h.outputs.ok }}
+    steps:
+      - id: h
+        run: |
+          Z=$(TZ=Europe/Lisbon date +%z)
+          S="${{ github.event.schedule }}"
+          if [ "${{ github.event_name }}" != "schedule" ] || \
+             { [ "$Z" = "+0000" ] && [ "$S" = "30 6,17 * * *" ]; } || \
+             { [ "$Z" = "+0100" ] && [ "$S" = "30 5,16 * * *" ]; }; then
+            echo "ok=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=0" >> "$GITHUB_OUTPUT"
+          fi
   scout:
+    needs: hora
     if: >-
+      needs.hora.outputs.ok == '1' && (
       github.event_name != 'issues' ||
       (startsWith(github.event.issue.title, 'Pesquisar:') &&
-       github.event.issue.user.login == github.repository_owner)
+       github.event.issue.user.login == github.repository_owner))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
