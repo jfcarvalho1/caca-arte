@@ -1020,8 +1020,12 @@ def ebay_token(fetch, app_id, cert_id):
     return d["access_token"]
 
 
-def _ebay_page(fetch, token, market, artist, books, only_pt):
-    url = "https://api.ebay.com/buy/browse/v1/item_summary/search?q=%s&limit=100" % quote('"%s"' % artist)
+EBAY_PAGES = 2  # até 200 anúncios por país e por pesquisa
+
+
+def _ebay_page(fetch, token, market, artist, books, only_pt, offset=0):
+    url = ("https://api.ebay.com/buy/browse/v1/item_summary/search?q=%s&limit=100&offset=%d"
+           % (quote('"%s"' % artist), offset))
     if only_pt:
         url += "&filter=deliveryCountry:PT"
     if books:
@@ -1029,7 +1033,7 @@ def _ebay_page(fetch, token, market, artist, books, only_pt):
     d = json.loads(fetch(url, 25, extra_headers={
         "Authorization": "Bearer " + token, "X-EBAY-C-MARKETPLACE-ID": market,
         "X-EBAY-C-ENDUSERCTX": "contextualLocation=country=PT"}).decode("utf-8", "replace"))
-    return d.get("itemSummaries") or []
+    return d.get("itemSummaries") or [], int(d.get("total") or 0)
 
 
 def search_ebay(artist, category, limit, fetch, patterns, app_id, cert_id, books=False):
@@ -1041,11 +1045,17 @@ def search_ebay(artist, category, limit, fetch, patterns, app_id, cert_id, books
     results, seen, errors = [], set(), []
     for market, label in EBAY_MARKETPLACES:
         for only_pt in (True, False):
+            summaries = []
             try:
-                summaries = _ebay_page(fetch, token, market, artist, books, only_pt)
+                for page in range(EBAY_PAGES):
+                    rows, total = _ebay_page(fetch, token, market, artist, books, only_pt, page * 100)
+                    summaries += rows
+                    if len(rows) < 100 or (page + 1) * 100 >= total:
+                        break
             except Exception as exc:  # um país com problema não estraga os outros
                 errors.append("%s: %s" % (market, exc))
-                break
+                if not summaries:
+                    break
             for it in summaries:
                 title = it.get("title") or ""
                 link = (it.get("itemWebUrl") or "").split("?")[0]
@@ -1079,7 +1089,8 @@ def search_ebay(artist, category, limit, fetch, patterns, app_id, cert_id, books
                     location=", ".join(x for x in (loc.get("city"), loc.get("country")) if x)))
     if errors and len(errors) == len(EBAY_MARKETPLACES):
         raise RuntimeError("; ".join(errors)[:300])
-    return results[:limit]
+    # Todos os anúncios encontrados (o limite geral das fontes cortava os sem envio para PT).
+    return results
 
 
 # --------------------------------------------------------------------------
