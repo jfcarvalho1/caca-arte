@@ -1,0 +1,32 @@
+name: Probe eBay
+on:
+  push:
+    branches: [probe-ebay]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q certifi rapidfuzz
+      - env:
+          EBAY_APP_ID: ${{ secrets.EBAY_APP_ID }}
+          EBAY_CERT_ID: ${{ secrets.EBAY_CERT_ID }}
+        run: |
+          cd scout && python - <<'PY'
+          import os, json
+          import Caca_Arte_Scout as app
+          from scout_engine import adapters as a
+          tok = a.ebay_token(app.get, os.environ["EBAY_APP_ID"], os.environ["EBAY_CERT_ID"])
+          for mk, _ in a.EBAY_MARKETPLACES:
+              for only in (True, False):
+                  try:
+                      r = a._ebay_page(app.get, tok, mk, "Paula Rego", False, only)
+                      print(mk, "soPT" if only else "todos", len(r), [x.get("itemLocation",{}).get("country") for x in r[:5]])
+                  except Exception as e:
+                      print(mk, "soPT" if only else "todos", "ERRO", type(e).__name__, str(e)[:300])
+          rows = a.search_ebay("Paula Rego", "Todas", 500, app.get, app.PATTERNS, os.environ["EBAY_APP_ID"], os.environ["EBAY_CERT_ID"])
+          print("search_ebay", len(rows), sum(1 for x in rows if x["shipping"].startswith("⚠")))
+          PY
