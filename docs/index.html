@@ -242,7 +242,7 @@ function card(it) {
   const prev = it.previous_price != null && it.previous_price !== it.price ? `<s>${eur(it.previous_price)}</s>` : "";
   return `<a class="card" href="${esc(it.url)}" target="_blank" rel="noopener">${isRecent(it) ? '<span class="badge">NOVO</span>' : ""}${img}
     <div class="body"><div class="price">${eur(it.price)}${prev}</div><div class="title">${esc(it.title)}</div>
-    <div class="meta">${esc(it.artist)} · ${esc(it.source)}${area === "Usados" && it.tipo && it.tipo !== "Outros" ? " · " + esc(it.tipo) : ""}<br>${it.published ? "publicado " + fmtDate(it.published) : "visto " + fmtDate(it.first_seen)}${it.location ? " · " + esc(it.location) : ""}</div></div></a>`;
+    <div class="meta">${esc(it.artist)} · ${esc(it.source)}${area === "Usados" && it.tipo && it.tipo !== "Outros" ? " · " + esc(it.tipo) : ""}<br>${it.published ? "publicado " + fmtDate(it.published) : "visto " + fmtDate(it.first_seen)}${it.location ? " · " + esc(it.location) : ""}${it.source === "eBay" && it.shipping ? `<br><span style="color:${it.shipping.startsWith("⚠") ? "#e0a000" : "inherit"}">${esc(it.shipping)}</span>` : ""}</div></div></a>`;
 }
 
 document.querySelectorAll(".tab").forEach(b => b.onclick = () => { area = b.dataset.area; shown = PAGE; $("source").value = ""; render(); scrollTo(0, 0); });

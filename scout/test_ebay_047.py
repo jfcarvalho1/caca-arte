@@ -20,6 +20,13 @@ class EbayAPI(unittest.TestCase):
                       "shippingOptions": [{"shippingCost": {"value": "15.00", "currency": "EUR"}}]},
                      {"title": "Unrelated vase", "itemId": "v1|2|0", "itemWebUrl": "https://www.ebay.de/itm/2",
                       "price": {"value": "5", "currency": "EUR"}}]
+            if mk == "EBAY_US" and "deliveryCountry" not in url:
+                items = [{"title": "Paula Rego lithograph", "itemId": "v1|9|0", "legacyItemId": "9",
+                          "itemWebUrl": "https://www.ebay.com/itm/9", "price": {"value": "50", "currency": "USD"}}]
+            elif mk == "EBAY_US":
+                items = []
+            elif mk in ("EBAY_ES", "EBAY_IT", "EBAY_IE", "EBAY_NL", "EBAY_PL", "EBAY_CA", "EBAY_AU"):
+                items = items[:1] if mk == "EBAY_ES" else []
             if mk == "EBAY_GB":
                 items = [{"title": "Paula Rego print", "itemId": "v1|3|0", "legacyItemId": "3",
                           "itemWebUrl": "https://www.ebay.co.uk/itm/3", "price": {"value": "80", "currency": "GBP"},
@@ -28,13 +35,16 @@ class EbayAPI(unittest.TestCase):
 
         a._EBAY_TOKEN.clear()
         r = a.search_ebay("Paula Rego", "Todas", 60, fetch, {}, "APP", "CERT")
-        self.assertEqual(len(r), 2)
+        self.assertEqual(len(r), 3)
+        self.assertIn("perguntar ao vendedor", r[2]["shipping"])
+        self.assertIn("15.00", r[0]["shipping"])
         self.assertEqual(r[0]["price"], 120.0)
         self.assertEqual(r[0]["url"], "https://www.ebay.de/itm/1")
         self.assertIsNone(r[1]["price"])
         self.assertIn("GBP", r[1]["description"])
         self.assertIn("Leilão", r[1]["availability"])
-        self.assertEqual(len([c for c in calls if c[1]]), 3)
+        self.assertEqual(len([c for c in calls if c[1]]), 2 * len(a.EBAY_MARKETPLACES))
+        self.assertFalse(any(m in ("EBAY_DE", "EBAY_FR", "EBAY_BE", "EBAY_AT", "EBAY_CH") for _, m in calls))
 
     def test_sem_chaves_falha_com_mensagem(self):
         with self.assertRaises(RuntimeError):

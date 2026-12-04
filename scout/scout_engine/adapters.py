@@ -994,10 +994,14 @@ def search_vinted(artist, category, limit, fetch, patterns):
 # --------------------------------------------------------------------------
 
 # Sem Alemanha, Bélgica e França (pedido do utilizador em 30-11-2026).
-EBAY_MARKETPLACES = (("EBAY_ES", "eBay Espanha"), ("EBAY_IT", "eBay Itália"), ("EBAY_GB", "eBay Reino Unido"))
+# eBay de todo o mundo, sem Alemanha, Áustria, Suíça, Bélgica e França (pedido do dono).
+EBAY_MARKETPLACES = (("EBAY_ES", "eBay Espanha"), ("EBAY_IT", "eBay Itália"), ("EBAY_GB", "eBay Reino Unido"),
+                     ("EBAY_IE", "eBay Irlanda"), ("EBAY_NL", "eBay Holanda"), ("EBAY_PL", "eBay Polónia"),
+                     ("EBAY_US", "eBay EUA"), ("EBAY_CA", "eBay Canadá"), ("EBAY_AU", "eBay Austrália"))
 _EBAY_TOKEN = {}
 # Categoria "Livros, revistas e BD" em cada eBay (para a área Livros).
-EBAY_BOOK_CATS = {"EBAY_ES": "267", "EBAY_IT": "267", "EBAY_GB": "266"}
+EBAY_BOOK_CATS = {"EBAY_GB": "266"}  # nos restantes é a 267
+NO_PT_SHIPPING = "⚠ Sem envio para Portugal indicado — perguntar ao vendedor"
 
 
 def ebay_token(fetch, app_id, cert_id):
@@ -1016,48 +1020,65 @@ def ebay_token(fetch, app_id, cert_id):
     return d["access_token"]
 
 
+def _ebay_page(fetch, token, market, artist, books, only_pt):
+    url = "https://api.ebay.com/buy/browse/v1/item_summary/search?q=%s&limit=100" % quote('"%s"' % artist)
+    if only_pt:
+        url += "&filter=deliveryCountry:PT"
+    if books:
+        url += "&category_ids=" + EBAY_BOOK_CATS.get(market, "267")
+    d = json.loads(fetch(url, 25, extra_headers={
+        "Authorization": "Bearer " + token, "X-EBAY-C-MARKETPLACE-ID": market,
+        "X-EBAY-C-ENDUSERCTX": "contextualLocation=country=PT"}).decode("utf-8", "replace"))
+    return d.get("itemSummaries") or []
+
+
 def search_ebay(artist, category, limit, fetch, patterns, app_id, cert_id, books=False):
+    """eBay de vários países. Primeiro os anúncios que enviam para Portugal; depois os
+    restantes, com a nota de que é preciso perguntar ao vendedor se envia."""
     if not (app_id and cert_id):
         raise RuntimeError("eBay sem chaves da API (EBAY_APP_ID / EBAY_CERT_ID)")
     token = ebay_token(fetch, app_id, cert_id)
-    results, seen = [], set()
+    results, seen, errors = [], set(), []
     for market, label in EBAY_MARKETPLACES:
-        url = ("https://api.ebay.com/buy/browse/v1/item_summary/search?q=%s&limit=100"
-               "&filter=deliveryCountry:PT" % quote('"%s"' % artist))
-        if books:
-            url += "&category_ids=" + EBAY_BOOK_CATS[market]
-        d = json.loads(fetch(url, 25, extra_headers={
-            "Authorization": "Bearer " + token, "X-EBAY-C-MARKETPLACE-ID": market,
-            "X-EBAY-C-ENDUSERCTX": "contextualLocation=country=PT"}).decode("utf-8", "replace"))
-        for it in d.get("itemSummaries") or []:
-            title = it.get("title") or ""
-            link = (it.get("itemWebUrl") or "").split("?")[0]
-            key = it.get("legacyItemId") or it.get("itemId") or link
-            if not link or key in seen or not _used_ok(artist, category, title, it.get("shortDescription") or "", patterns):
-                continue
-            seen.add(key)
-            pr = it.get("price") or {}
-            price = None
-            if pr.get("currency") == "EUR":
-                price = float(pr["value"])
-            elif pr.get("convertedFromCurrency") == "EUR":
-                price = float(pr["convertedFromValue"])
-            other = "" if price is not None or not pr else " Preço original: %s %s." % (pr.get("value"), pr.get("currency"))
-            ship = ""
-            so = (it.get("shippingOptions") or [{}])[0]
-            cost = (so.get("shippingCost") or {})
-            if cost.get("value") is not None:
-                ship = "Envio para Portugal: %s %s" % (cost.get("value"), cost.get("currency"))
-            loc = it.get("itemLocation") or {}
-            bid = "AUCTION" in (it.get("buyingOptions") or [])
-            results.append(make_item(
-                artist, "eBay", title, link, price, (it.get("image") or {}).get("imageUrl", ""),
-                (it.get("condition") or "") + "." + other,
-                availability="%s no %s" % ("Leilão" if bid else "À venda", label),
-                shipping=ship or "Envia para Portugal (portes no anúncio)",
-                listing_id=it.get("legacyItemId") or it.get("itemId"),
-                published=it.get("itemCreationDate") or "",
-                location=", ".join(x for x in (loc.get("city"), loc.get("country")) if x)))
+        for only_pt in (True, False):
+            try:
+                summaries = _ebay_page(fetch, token, market, artist, books, only_pt)
+            except Exception as exc:  # um país com problema não estraga os outros
+                errors.append("%s: %s" % (market, exc))
+                break
+            for it in summaries:
+                title = it.get("title") or ""
+                link = (it.get("itemWebUrl") or "").split("?")[0]
+                key = it.get("legacyItemId") or it.get("itemId") or link
+                if not link or key in seen or not _used_ok(artist, category, title, it.get("shortDescription") or "", patterns):
+                    continue
+                seen.add(key)
+                pr = it.get("price") or {}
+                price = None
+                if pr.get("currency") == "EUR":
+                    price = float(pr["value"])
+                elif pr.get("convertedFromCurrency") == "EUR":
+                    price = float(pr["convertedFromValue"])
+                other = "" if price is not None or not pr else " Preço original: %s %s." % (pr.get("value"), pr.get("currency"))
+                if only_pt:
+                    so = (it.get("shippingOptions") or [{}])[0]
+                    cost = (so.get("shippingCost") or {})
+                    ship = ("Envio para Portugal: %s %s" % (cost.get("value"), cost.get("currency"))
+                            if cost.get("value") is not None else "Envia para Portugal (portes no anúncio)")
+                else:
+                    ship = NO_PT_SHIPPING
+                loc = it.get("itemLocation") or {}
+                bid = "AUCTION" in (it.get("buyingOptions") or [])
+                results.append(make_item(
+                    artist, "eBay", title, link, price, (it.get("image") or {}).get("imageUrl", ""),
+                    (it.get("condition") or "") + "." + other,
+                    availability="%s no %s" % ("Leilão" if bid else "À venda", label),
+                    shipping=ship,
+                    listing_id=it.get("legacyItemId") or it.get("itemId"),
+                    published=it.get("itemCreationDate") or "",
+                    location=", ".join(x for x in (loc.get("city"), loc.get("country")) if x)))
+    if errors and len(errors) == len(EBAY_MARKETPLACES):
+        raise RuntimeError("; ".join(errors)[:300])
     return results[:limit]
 
 
