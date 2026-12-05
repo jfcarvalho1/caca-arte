@@ -46,7 +46,7 @@ AREAS = {
                "Esconderijo dos Livros", "Alfarrabista Caldeira", "Alfarrabista Terra Média", "Livraria Ler com Gosto",
                "Livraria Castro e Silva", "Livraria do Bairro", "Livraria Ultramarina", "Manuseado",
                "Livraria Candelabro", "Doutro Tempo", "Livraria Olisipo", "Khronos Bazaar",
-               "In-Libris", "IberLibro / AbeBooks"],
+               "In-Libris", "IberLibro / AbeBooks", "Eu Ando A Ler"],
     "Usados": ["OLX", "CustoJusto", "Wallapop", "Vinted", "Marktplaats"],
 }
 # eBay só entra quando as chaves da API oficial estão configuradas (GitHub Secrets).
@@ -142,7 +142,7 @@ def _all_words_in(query, text):
 INCM_SOURCES = ["OLX", "CustoJusto", "Vinted", "Wallapop", "Livraria Castro e Silva", "Livraria Olisipo",
                 "Livraria Ler com Gosto", "Livraria Candelabro", "In-Libris", "IberLibro / AbeBooks",
                 "Alfarrabista Manuel Ferreira", "Livraria Alfarrabista Liliana Queiroz", "Livraria Sá da Costa",
-                "Esconderijo dos Livros", "Manuseado", "Livraria Ultramarina"]
+                "Esconderijo dos Livros", "Manuseado", "Livraria Ultramarina", "Eu Ando A Ler"]
 KNOWN_ARTISTS = ["Almada Negreiros", "Vieira da Silva", "Amadeo de Souza-Cardoso", "Amadeo", "Malangatana", "Mário Eloy",
                  "Dominguez Alvarez", "Lima de Freitas", "Artur Bual", "Graça Morais", "Menez", "Jorge Barradas",
                  "Carlos Botelho", "Bernardo Marques", "Stuart Carvalhais", "Rafael Bordalo Pinheiro", "Columbano",

@@ -1414,3 +1414,31 @@ def search_abebooks(artist, category, limit, fetch, patterns, base="https://www.
                                  availability="À venda no IberLibro/AbeBooks", shipping=ship,
                                  listing_id=iid.group(1), location=loc))
     return results[:limit]
+
+
+def search_blogger_shop(artist, category, limit, fetch, patterns, base, source):
+    """Livraria feita num blogue Blogger (ex.: Eu Ando A Ler): cada livro é uma publicação
+    com o preço em euros. Usa o feed JSON público com pesquisa (?q=)."""
+    url = "%s/feeds/posts/default?alt=json&max-results=100&q=%s" % (base, quote('"%s"' % artist))
+    feed = json.loads(fetch(url, 25).decode("utf-8", "replace")).get("feed") or {}
+    results, seen = [], set()
+    for e in feed.get("entry") or []:
+        title = html.unescape((e.get("title") or {}).get("$t", "")).strip()
+        body = (e.get("content") or e.get("summary") or {}).get("$t", "")
+        text = _strip(body)
+        link = next((l.get("href") for l in e.get("link") or [] if l.get("rel") == "alternate"), "")
+        if not link or link in seen:
+            continue
+        seen.add(link)
+        if not _author_match(artist, title + " " + text[:1500]) or not category_ok(category, title + " " + text, patterns):
+            continue
+        if re.search(r"\b(vendid[oa]|esgotad[oa])\b", fold(title + " " + text[:300])):
+            continue
+        prices = re.findall(r"(\d{1,5}(?:\.\d{3})*,\d{2})\s*(?:€|eur)", text, re.I)
+        price = float(prices[-1].replace(".", "").replace(",", ".")) if prices else None
+        img = ((e.get("media$thumbnail") or {}).get("url") or "")
+        img = re.sub(r"/s\d+(-c)?/", "/s600/", img)
+        results.append(make_item(artist, source, title, link, price, img, text[:400],
+                                 availability="À venda (encomenda por contacto com a livraria)",
+                                 published=(e.get("published") or {}).get("$t", "")))
+    return results[:limit]
