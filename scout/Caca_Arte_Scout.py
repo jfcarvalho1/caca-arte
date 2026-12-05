@@ -38,7 +38,7 @@ import logging, os, hashlib
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = "0.4.22"
+VERSION = "0.4.23"
 import sys
 APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 (APP_DIR / "data").mkdir(exist_ok=True)
@@ -91,7 +91,7 @@ def _build_ssl_contexts():
 
 _SSL_CONTEXTS = _build_ssl_contexts()
 
-ARTISTS = ["Cruzeiro Seixas", "Noronha da Costa", "José de Guimarães", "Manuel Cargaleiro", "Luzia Lage", "Alfredo Luz", "Sofia Areal", "Paula Rego", "Nadir Afonso", "Júlio Pomar", "Júlio Resende", "João Cutileiro", "Kiki Lima", "Filipe Curado", "Xico Lucena", "Rogério Abreu", "Mário Cesariny"]
+ARTISTS = ["Cruzeiro Seixas", "Noronha da Costa", "José de Guimarães", "Manuel Cargaleiro", "Luzia Lage", "Alfredo Luz", "Sofia Areal", "Paula Rego", "Nadir Afonso", "Júlio Pomar", "Júlio Resende", "João Cutileiro", "Kiki Lima", "Filipe Curado", "Xico Lucena", "Rogério Abreu", "Mário Cesariny", "Artur Bual"]
 CATEGORIES = ["Todas", "Livros", "Catálogos", "Serigrafias", "Gravuras", "Pinturas", "Guaches e aguarelas", "Esculturas", "Desenhos", "Fotografias", "Posters e cartazes"]
 PATTERNS = {"Livros": r"livro|book|monografia", "Catálogos": r"catálogo|catalog", "Serigrafias": r"serigrafia|serigraph|screenprint|silkscreen", "Gravuras": r"gravura|etching|lithograph|litografia|xilogravura", "Pinturas": r"pintura|painting|óleo|oil on|acrílico|acrylic", "Guaches e aguarelas": r"guache|gouache|aguarela|watercolou?r", "Esculturas": r"escultura|sculpture|cerâmica|ceramic", "Desenhos": r"desenho|drawing|lápis|grafite", "Fotografias": r"fotografia|photograph", "Posters e cartazes": r"poster|cartaz|affiche"}
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36"
