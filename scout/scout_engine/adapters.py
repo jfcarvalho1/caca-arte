@@ -1430,7 +1430,8 @@ def search_blogger_shop(artist, category, limit, fetch, patterns, base, source):
         if not link or link in seen:
             continue
         seen.add(link)
-        if not _author_match(artist, title + " " + text[:1500]) or not category_ok(category, title + " " + text, patterns):
+        # Nome completo seguido (evita "José ... Editora Guimarães" a contar como José de Guimarães).
+        if not artist_in(artist, title + " " + text[:1500]) or not category_ok(category, title + " " + text, patterns):
             continue
         if re.search(r"\b(vendid[oa]|esgotad[oa])\b", fold(title + " " + text[:300])):
             continue
