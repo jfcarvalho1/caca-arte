@@ -46,6 +46,29 @@ class EbayAPI(unittest.TestCase):
         self.assertEqual(len([c for c in calls if c[1]]), 2 * len(a.EBAY_MARKETPLACES))
         self.assertFalse(any(m in ("EBAY_DE", "EBAY_FR", "EBAY_BE", "EBAY_AT", "EBAY_CH") for _, m in calls))
 
+    def test_acentos_e_livros(self):
+        qs = []
+
+        def fetch(url, timeout=None, data=None, extra_headers=None):
+            if "oauth2" in url:
+                return json.dumps({"access_token": "T", "expires_in": 7200}).encode()
+            qs.append(url)
+            items = [{"title": "Jose DE GUIMARAES serigrafia signed", "itemId": "a", "legacyItemId": "a",
+                      "itemWebUrl": "https://www.ebay.fr/itm/a", "price": {"value": "440", "currency": "EUR"},
+                      "categories": [{"categoryName": "Art"}]},
+                     {"title": "José de Guimarães catálogo Afrontamento", "itemId": "b", "legacyItemId": "b",
+                      "itemWebUrl": "https://www.ebay.es/itm/b", "price": {"value": "30", "currency": "EUR"},
+                      "categories": [{"categoryName": "Libros, revistas y cómics"}]}]
+            return json.dumps({"itemSummaries": items}).encode()
+
+        a._EBAY_TOKEN.clear()
+        r = a.search_ebay("José de Guimarães", "Todas", 60, fetch, {}, "APP", "CERT")
+        self.assertEqual(len(r), 2)
+        self.assertTrue(any("Jose%20De%20Guimaraes" in u for u in qs))
+        a._EBAY_TOKEN.clear()
+        r = a.search_ebay("José de Guimarães", "Todas", 60, fetch, {}, "APP", "CERT", books=True)
+        self.assertEqual([x["listing_id"] for x in r], ["b"])
+
     def test_sem_chaves_falha_com_mensagem(self):
         with self.assertRaises(RuntimeError):
             a.search_ebay("Paula Rego", "Todas", 60, None, {}, "", "")

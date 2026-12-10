@@ -995,9 +995,10 @@ def search_vinted(artist, category, limit, fetch, patterns):
 
 # Sem Alemanha, Bélgica e França (pedido do utilizador em 30-11-2026).
 # eBay de todo o mundo, sem Alemanha, Áustria, Suíça, Bélgica e França (pedido do dono).
-EBAY_MARKETPLACES = (("EBAY_ES", "eBay Espanha"), ("EBAY_IT", "eBay Itália"), ("EBAY_GB", "eBay Reino Unido"),
-                     ("EBAY_IE", "eBay Irlanda"), ("EBAY_NL", "eBay Holanda"), ("EBAY_PL", "eBay Polónia"),
-                     ("EBAY_US", "eBay EUA"), ("EBAY_CA", "eBay Canadá"), ("EBAY_AU", "eBay Austrália"))
+# O eBay devolve praticamente os mesmos anúncios (de todo o mundo) em qualquer país;
+# 4 sites chegam e poupam pedidos à API (limite diário).
+EBAY_MARKETPLACES = (("EBAY_ES", "eBay Espanha"), ("EBAY_GB", "eBay Reino Unido"),
+                     ("EBAY_US", "eBay EUA"), ("EBAY_IT", "eBay Itália"))
 _EBAY_TOKEN = {}
 # Categoria "Livros, revistas e BD" em cada eBay (para a área Livros).
 EBAY_BOOK_CATS = {"EBAY_GB": "266"}  # nos restantes é a 267
@@ -1023,9 +1024,17 @@ def ebay_token(fetch, app_id, cert_id):
 EBAY_PAGES = 2  # até 200 anúncios por país e por pesquisa
 
 
-def _ebay_page(fetch, token, market, artist, books, only_pt, offset=0):
+EBAY_BOOK_WORDS = re.compile(r"book|libr|livr|magazin|revist|comic|catalog|antiquarian", re.I)
+
+
+def _ebay_is_book(it):
+    cats = " ".join(c.get("categoryName", "") for c in it.get("categories") or [])
+    return bool(EBAY_BOOK_WORDS.search(cats))
+
+
+def _ebay_page(fetch, token, market, query, books, only_pt, offset=0):
     url = ("https://api.ebay.com/buy/browse/v1/item_summary/search?q=%s&limit=100&offset=%d"
-           % (quote('"%s"' % artist), offset))
+           % (quote('"%s"' % query), offset))
     if only_pt:
         url += "&filter=deliveryCountry:PT"
     if books:
@@ -1043,12 +1052,16 @@ def search_ebay(artist, category, limit, fetch, patterns, app_id, cert_id, books
         raise RuntimeError("eBay sem chaves da API (EBAY_APP_ID / EBAY_CERT_ID)")
     token = ebay_token(fetch, app_id, cert_id)
     results, seen, errors = [], set(), []
+    # Com e sem acentos: muitos vendedores escrevem "Jose de Guimaraes".
+    plain = fold(artist).title() if fold(artist) != artist.casefold() else ""
+    queries = [artist] + ([plain] if plain else [])
     for market, label in EBAY_MARKETPLACES:
+      for query in queries:
         for only_pt in (True, False):
             summaries = []
             try:
                 for page in range(EBAY_PAGES):
-                    rows, total = _ebay_page(fetch, token, market, artist, books, only_pt, page * 100)
+                    rows, total = _ebay_page(fetch, token, market, query, books, only_pt, page * 100)
                     summaries += rows
                     if len(rows) < 100 or (page + 1) * 100 >= total:
                         break
@@ -1062,6 +1075,8 @@ def search_ebay(artist, category, limit, fetch, patterns, app_id, cert_id, books
                 key = it.get("legacyItemId") or it.get("itemId") or link
                 if not link or key in seen or not _used_ok(artist, category, title, it.get("shortDescription") or "", patterns):
                     continue
+                if books and it.get("categories") and not _ebay_is_book(it):
+                    continue  # na área Livros só entram livros, revistas e catálogos
                 seen.add(key)
                 pr = it.get("price") or {}
                 price = None
@@ -1087,7 +1102,7 @@ def search_ebay(artist, category, limit, fetch, patterns, app_id, cert_id, books
                     listing_id=it.get("legacyItemId") or it.get("itemId"),
                     published=it.get("itemCreationDate") or "",
                     location=", ".join(x for x in (loc.get("city"), loc.get("country")) if x)))
-    if errors and len(errors) == len(EBAY_MARKETPLACES):
+    if errors and not results and len(errors) >= len(EBAY_MARKETPLACES):
         raise RuntimeError("; ".join(errors)[:300])
     # Todos os anúncios encontrados (o limite geral das fontes cortava os sem envio para PT).
     return results
