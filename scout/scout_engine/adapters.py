@@ -75,8 +75,8 @@ def price_text(price):
 
 def artist_in(artist, text):
     """Correspondência estrita (sem acentos/capitalização) do artista no texto."""
-    a = fold(artist)
-    return bool(a) and a in fold(text)
+    a = fold(artist).replace("-", " ")  # "Souza-Cardoso" = "Souza Cardoso"
+    return bool(a) and a in fold(text).replace("-", " ")
 
 
 WANTED_AD = re.compile(r"\b(compro|procuro|procura-se|troco|wanted)\b", re.I)
