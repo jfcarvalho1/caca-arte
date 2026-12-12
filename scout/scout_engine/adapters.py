@@ -1458,3 +1458,52 @@ def search_blogger_shop(artist, category, limit, fetch, patterns, base, source):
                                  availability="À venda (encomenda por contacto com a livraria)",
                                  published=(e.get("published") or {}).get("$t", "")))
     return results[:limit]
+
+
+_WOO_CATALOG = {}
+
+
+def _woo_catalog(fetch, base, max_pages=300):
+    """Descarrega uma vez por corrida o catálogo todo (só em stock) da Store API.
+    Usado em lojas onde a pesquisa da API não funciona (ex.: Ecolivros)."""
+    if base in _WOO_CATALOG:
+        return _WOO_CATALOG[base]
+    items = []
+    for page in range(1, max_pages + 1):
+        data = _get_json(fetch, f"{base}/wp-json/wc/store/v1/products?per_page=100&page={page}&stock_status=instock")
+        if not isinstance(data, list) or not data:
+            break
+        items += data
+        if len(data) < 100:
+            break
+    _WOO_CATALOG[base] = items
+    return items
+
+
+def search_woo_catalog(artist, category, limit, fetch, patterns, base, source):
+    base = base.rstrip("/")
+    out, seen = [], set()
+    for p in _woo_catalog(fetch, base):
+        name = clean_text(p.get("name", ""))
+        text = clean_text(name + " " + p.get("short_description", "") + " " + p.get("description", ""))
+        link = p.get("permalink", "")
+        if not link or link in seen or not artist_in(artist, text) or p.get("is_in_stock") is False:
+            continue
+        if p.get("is_purchasable") is False or re.match(r"\s*(vendid|esgotad|reservad)", name, re.I):
+            continue
+        pr = p.get("prices") or {}
+        try:
+            price = int(pr.get("price")) / (10 ** int(pr.get("currency_minor_unit", 2)))
+        except (TypeError, ValueError):
+            price = None
+        if not price:  # 0 € = sem preço de venda (leilão ou indisponível)
+            continue
+        if not category_ok(category, text, patterns):
+            continue
+        seen.add(link)
+        imgs = p.get("images") or []
+        out.append(make_item(artist, source, name, link, price, imgs[0].get("src", "") if imgs else "",
+                             text[:400], availability="Em stock em %s" % source,
+                             shipping="Livraria em Portugal"))
+    out.sort(key=lambda x: (x["price"] is None, x["price"] or 0))
+    return out[:limit]
