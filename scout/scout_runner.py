@@ -164,6 +164,27 @@ def is_incm(it, from_collection=False):
     return bool(INCM_ART.search(text) or INCM_COLLECTIONS_RE.search(text) or detect_artist(text))
 
 
+# Reproduções e conjuntos (pastas, portfólios, álbuns de estampas) dos artistas seguidos (0.4.30)
+REPRO_RE = re.compile(
+    r"reprodu[cç]|fac[- ]?s[ií]mile|\bpastas?\b|portf[oó]lio|portfolio|[aá]lbum|\bconjunto\b|\bcole[cç][aã]o de\b|"
+    r"\bestampas?\b|\bpranchas?\b|\boffset\b|gicl[eé]e|edi[cç][aã]o comemorativa|centen[aá]rio|"
+    r"\b\d{1,3}\s+(?:desenhos|gravuras|serigrafias|litografias|estampas|reprodu[cç][oõ]es|pranchas|obras)\b|"
+    r"\b(?:dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|doze|vinte)\s+(?:desenhos|gravuras|serigrafias|litografias|estampas|reprodu[cç][oõ]es)\b|"
+    r"\bposters?\b|\bcartaz(?:es)?\b|affiche|\bprints?\b", re.I)
+REPRO_QUERIES = ["reproduções", "pasta"]
+REPRO_SOURCES = ["OLX", "CustoJusto"]
+
+
+def is_repro(it, followed):
+    """Conjunto ou reprodução de um artista seguido (para o botão "Reproduções" dos Usados)."""
+    if it.get("artist") not in followed:
+        return False
+    title = str(it.get("title") or "")
+    text = title + " " + str(it.get("description") or "")[:400]
+    return bool(REPRO_RE.search(title) or (it.get("tipo") == "Reprodução ou cartaz") or
+                (REPRO_RE.search(text) and it.get("area") == "Usados"))
+
+
 def detect_artist(text, artists=()):
     from scout_engine.adapters import artist_in
     for a in list(artists) + KNOWN_ARTISTS:
@@ -362,6 +383,47 @@ def main():
         status.append(st)
         print(f"Usados  Imprensa Nacional (pesquisa)             ok={st['ok']:3} falhas={st['failed']:3} resultados={st['results']}")
 
+    # Reproduções: pesquisas extra "<artista> reproduções" / "<artista> pasta" nos Usados portugueses.
+    if not args.so_extra:
+        st = {"area": "Usados", "source": "Reproduções (pesquisa)", "ok": 0, "failed": 0, "results": 0, "errors": []}
+        from scout_engine import adapters as _ad
+        for artist in [a for a in artists if a in app.ARTISTS]:
+            for word in REPRO_QUERIES:
+                for source in REPRO_SOURCES:
+                    if time.time() - started > args.max_minutos * 60:
+                        break
+                    query = f"{artist} {word}"
+                    orig, orig_app = _ad.artist_in, getattr(app, "artist_in", None)
+                    try:
+                        _ad.artist_in = _all_words_in
+                        if orig_app is not None:
+                            app.artist_in = _all_words_in
+                        rows = app.search_one(source, query, "Todas", 60, [])
+                    except Exception as exc:
+                        st["failed"] += 1
+                        if len(st["errors"]) < 3:
+                            st["errors"].append(f"{source}/{query}: {type(exc).__name__}: {str(exc)[:120]}")
+                        continue
+                    finally:
+                        _ad.artist_in = orig
+                        if orig_app is not None:
+                            app.artist_in = orig_app
+                    st["ok"] += 1
+                    ok_pairs.add((source, query.casefold()))
+                    for r in rows:
+                        if not r.get("url"):
+                            continue
+                        k = key_of(r["url"])
+                        item = {f: r.get(f) for f in KEEP_FIELDS if r.get(f) not in (None, "")}
+                        item.update(key=k, area="Usados", query=query, artist=artist)
+                        if is_sold_text(item) or not _ad.artist_in(artist, str(item.get("title", "")) + " " + str(item.get("description", ""))):
+                            continue
+                        if k not in found:
+                            found[k] = item
+                            st["results"] += 1
+        status.append(st)
+        print(f"Usados  Reproduções (pesquisa)                   ok={st['ok']:3} falhas={st['failed']:3} resultados={st['results']}")
+
     items, new_items = [], []
     for k, it in found.items():
         prev = old_items.get(k)
@@ -396,6 +458,10 @@ def main():
         it["tipo"] = tipo_of(it)
         if it.get("incm") or is_incm(it):
             it["incm"] = True
+        if is_repro(it, set(app.ARTISTS)):
+            it["repro"] = True
+        else:
+            it.pop("repro", None)
 
     items.sort(key=lambda x: (x.get("first_seen", ""), x.get("price") or 0), reverse=True)
     out = {
