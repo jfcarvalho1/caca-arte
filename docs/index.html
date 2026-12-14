@@ -204,9 +204,11 @@ function filtered() {
   const sources = [...new Set(rows.map(it => it.source))].sort((x, y) => x.localeCompare(y, "pt"));
   const sel = $("source"), prev = sel.value;
   const nIncm = area === "Usados" && !useRepro ? rows.filter(it => it.incm).length : 0;
-  sel.innerHTML = '<option value="">Todas as fontes</option>' +
-    (nIncm ? `<option value="${INCM}">Imprensa Nacional-Casa da Moeda (${nIncm})</option>` : "") +
-    sources.map(s => `<option>${esc(s)}</option>`).join("");
+  // A Imprensa Nacional aparece na lista como mais uma fonte, por ordem alfabética.
+  const opts = sources.map(s => [s, `<option>${esc(s)}</option>`]);
+  if (nIncm) opts.push(["Imprensa Nacional-Casa da Moeda", `<option value="${INCM}">Imprensa Nacional-Casa da Moeda</option>`]);
+  opts.sort((x, y) => x[0].localeCompare(y[0], "pt"));
+  sel.innerHTML = '<option value="">Todas as fontes</option>' + opts.map(o => o[1]).join("");
   sel.value = sources.includes(prev) || (prev === INCM && nIncm) ? prev : "";
   const art = $("artist").value;
   if (art) rows = rows.filter(it => it.artist === art);
