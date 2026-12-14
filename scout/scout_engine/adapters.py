@@ -1477,6 +1477,7 @@ def _woo_catalog(fetch, base, max_pages=300):
         if len(data) < 100:
             break
     _WOO_CATALOG[base] = items
+    print("Catálogo %s: %d produtos em stock" % (base, len(items)), flush=True)
     return items
 
 
