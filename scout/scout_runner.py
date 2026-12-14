@@ -170,7 +170,7 @@ def is_incm(it, from_collection=False):
 _TEC = r"(?:serigrafias?|gravuras?|litografias?|estampas?|reprodu[cç][oõ]es|desenhos|pranchas|aguarelas)"
 REPRO_RE = re.compile(
     r"reprodu[cç]|fac[- ]?s[ií]mile|\bpastas?\b|portf[oó]lio|portfolio|"
-    r"[aá]lbum (?:de|com) " + _TEC + r"|\boffset\b|gicl[eé]e|"
+    r"[aá]lbum (?:de|com) " + _TEC + r"|\bestampas?\b|\bestampes?\b|\boffset\b|gicl[eé]e|"
     r"edi[cç][aã]o (?:especial|limitada|numerada|de luxo|comemorativa|de arte|de bibli[oó]filo)|"
     r"tiragem (?:especial|limitada)|"
     r"(?:acompanhad[oa]s? de|com) (?:uma |duas |\d+ )?(?:serigrafia|gravura|litografia)|"

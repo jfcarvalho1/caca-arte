@@ -25,6 +25,10 @@ class Repro(unittest.TestCase):
         self.assertFalse(r.is_repro({"title": "A Arte de Furtar", "artist": "Vários / outros", "incm": True}, F))
         self.assertTrue(self.t("Cesariny edição especial acompanhada de serigrafia assinada"))
 
+    def test_estampas(self):
+        self.assertTrue(self.t("Estampa Amadeo de Souza-Cardoso"))
+        self.assertTrue(r.is_repro({"title": "Estampas Imprensa Nacional", "artist": "Vários / outros", "incm": True}, F))
+
     def test_nao(self):
         self.assertFalse(self.t("Amadeo de Souza-Cardoso óleo sobre tela"))
         self.assertFalse(self.t("Pasta reproduções", artist="Vários / outros"))
