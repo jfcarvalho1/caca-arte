@@ -180,7 +180,7 @@ function filtered() {
   const q = fold($("q").value), src = $("source").value;
   const lastRun = DATA.updated;
   const useRepro = area === "Usados" && repro;
-  const INCM = "__incm", useIncm = area === "Usados" && !useRepro && $("source").value === INCM;
+  const INCM = "__incm", useIncm = $("source").value === INCM;
   // Usados: inclui tudo o que é da Imprensa Nacional (também livros de alfarrabistas)
   let rows = useRepro ? DATA.items.filter(it => it.repro) :
     DATA.items.concat(P55).filter(it => it.area === area || (area === "Usados" && it.incm));
@@ -203,7 +203,7 @@ function filtered() {
   // fontes da área para o filtro
   const sources = [...new Set(rows.map(it => it.source))].sort((x, y) => x.localeCompare(y, "pt"));
   const sel = $("source"), prev = sel.value;
-  const nIncm = area === "Usados" && !useRepro ? rows.filter(it => it.incm).length : 0;
+  const nIncm = rows.filter(it => it.incm).length;  // em qualquer secção onde haja anúncios da INCM
   // A Imprensa Nacional aparece na lista como mais uma fonte, por ordem alfabética.
   const opts = sources.map(s => [s, `<option>${esc(s)}</option>`]);
   if (nIncm) opts.push(["Imprensa Nacional-Casa da Moeda", `<option value="${INCM}">Imprensa Nacional-Casa da Moeda</option>`]);
@@ -240,7 +240,7 @@ function render() {
   $("maxPriceBtn").textContent = maxPrice ? "Até " + eur(maxPrice) : "Preço máximo";
   const rows = filtered();
   const newN = rows.filter(isRecent).length;
-  $("info").innerHTML = (area === "Usados" && !repro && $("source").value === "__incm" ? "<b>Imprensa Nacional-Casa da Moeda</b> · " : "") +
+  $("info").innerHTML = ($("source").value === "__incm" ? "<b>Imprensa Nacional-Casa da Moeda</b> · " : "") +
     (area === "Usados" && repro ? "<b>Reproduções e edições especiais</b> · " : "") + rows.length + " anúncios" + (newN ? ` · ${newN} novos nos últimos 3 dias` : "") +
     (area === "Arte" && p55State === "bloqueado" ? ' · <a style="color:var(--gold)" href="https://www.p55.art/" target="_blank" rel="noopener">P55 só no site ↗</a>' : "") +
     (area === "Arte" && !p55State ? " · a ler a P55…" : "");
