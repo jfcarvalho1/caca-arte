@@ -80,7 +80,7 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{padding:4px 3px
   <div class="row usados-only" style="margin-top:8px">
     <select id="tipo" aria-label="Tipo"><option value="">Todos os tipos</option></select>
     <button class="chip" id="incmBtn" title="Edições de arte da Imprensa Nacional-Casa da Moeda">Imprensa Nacional</button>
-    <button class="chip" id="reproBtn" title="Conjuntos, pastas, portfólios e reproduções dos teus artistas, mais tudo da Imprensa Nacional">Reproduções</button>
+    <button class="chip" id="reproBtn" title="Conjuntos, pastas, portfólios e reproduções e edições especiais dos teus artistas e da Imprensa Nacional">Reproduções</button>
   </div>
   <div class="chips">
     <button class="chip" id="onlyNew">Só novidades</button>
@@ -181,7 +181,7 @@ function filtered() {
   const q = fold($("q").value), src = $("source").value;
   const lastRun = DATA.updated;
   const useIncm = area === "Usados" && incm, useRepro = area === "Usados" && repro && !incm;
-  let rows = useIncm ? DATA.items.filter(it => it.incm) : useRepro ? DATA.items.filter(it => it.repro || it.incm) :
+  let rows = useIncm ? DATA.items.filter(it => it.incm) : useRepro ? DATA.items.filter(it => it.repro) :
     DATA.items.concat(P55).filter(it => it.area === area);
   // Imprensa Nacional: os artistas vêm dos próprios anúncios (todos, não só os seguidos)
   const asel = $("artist"), aprev = asel.value;

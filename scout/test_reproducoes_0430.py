@@ -12,10 +12,17 @@ class Repro(unittest.TestCase):
 
     def test_sim(self):
         self.assertTrue(self.t("Pasta Centenário Amadeo de Souza-Cardoso 1987 Gulbenkian"))
+        self.assertFalse(self.t("Amadeo de Souza-Cardoso catálogo centenário"))
         self.assertTrue(self.t("Júlio Resende Variações Camonianas 12 serigrafias", "Júlio Resende"))
         self.assertTrue(self.t("Almada Negreiros 26 desenhos edição", "Almada Negreiros"))
         self.assertTrue(self.t("Amadeo portfólio estampas"))
-        self.assertTrue(self.t("Amadeo quadro", tipo="Reprodução ou cartaz"))
+        self.assertFalse(self.t("Amadeo quadro", tipo="Reprodução ou cartaz"))
+
+    def test_incm(self):
+        self.assertTrue(r.is_repro({"title": "Pasta 10 serigrafias Imprensa Nacional", "artist": "Vários / outros", "incm": True}, F))
+        self.assertFalse(r.is_repro({"title": "Problemas Económicos de Moçambique (1956)", "artist": "Vários / outros", "incm": True}, F))
+        self.assertFalse(r.is_repro({"title": "A Arte de Furtar", "artist": "Vários / outros", "incm": True}, F))
+        self.assertTrue(self.t("Cesariny edição especial acompanhada de serigrafia assinada"))
 
     def test_nao(self):
         self.assertFalse(self.t("Amadeo de Souza-Cardoso óleo sobre tela"))

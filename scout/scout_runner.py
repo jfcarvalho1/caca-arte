@@ -164,25 +164,31 @@ def is_incm(it, from_collection=False):
     return bool(INCM_ART.search(text) or INCM_COLLECTIONS_RE.search(text) or detect_artist(text))
 
 
-# Reproduções e conjuntos (pastas, portfólios, álbuns de estampas) dos artistas seguidos (0.4.30)
+# Reproduções e edições especiais (0.4.31): pastas, portfólios, álbuns de estampas, reproduções,
+# edições especiais/numeradas acompanhadas de serigrafia/gravura/litografia.
+# Entram as dos artistas seguidos e as da Imprensa Nacional (de qualquer artista).
+_TEC = r"(?:serigrafias?|gravuras?|litografias?|estampas?|reprodu[cç][oõ]es|desenhos|pranchas|aguarelas)"
 REPRO_RE = re.compile(
-    r"reprodu[cç]|fac[- ]?s[ií]mile|\bpastas?\b|portf[oó]lio|portfolio|[aá]lbum|\bconjunto\b|\bcole[cç][aã]o de\b|"
-    r"\bestampas?\b|\bpranchas?\b|\boffset\b|gicl[eé]e|edi[cç][aã]o comemorativa|centen[aá]rio|"
-    r"\b\d{1,3}\s+(?:desenhos|gravuras|serigrafias|litografias|estampas|reprodu[cç][oõ]es|pranchas|obras)\b|"
-    r"\b(?:dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|doze|vinte)\s+(?:desenhos|gravuras|serigrafias|litografias|estampas|reprodu[cç][oõ]es)\b|"
-    r"\bposters?\b|\bcartaz(?:es)?\b|affiche|\bprints?\b", re.I)
+    r"reprodu[cç]|fac[- ]?s[ií]mile|\bpastas?\b|portf[oó]lio|portfolio|"
+    r"[aá]lbum (?:de|com) " + _TEC + r"|\bestampas?\b|\bpranchas?\b|\boffset\b|gicl[eé]e|"
+    r"edi[cç][aã]o (?:especial|limitada|numerada|de luxo|comemorativa|de arte|de bibli[oó]filo)|"
+    r"\btiragem\b|exemplar numerado|numerad[oa] e assinad|"
+    r"(?:acompanhad[oa]s? de|com) (?:uma |duas |\d+ )?(?:serigrafia|gravura|litografia)|"
+    r"\b\d{1,3}\s+" + _TEC + r"|\b(?:dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|doze|vinte)\s+" + _TEC + r"|"
+    r"varia[cç][oõ]es\s+camonianas|\bcartaz(?:es)?\b|\bposters?\b|affiche", re.I)
 REPRO_QUERIES = ["reproduções", "pasta"]
 REPRO_SOURCES = ["OLX", "CustoJusto"]
 
 
 def is_repro(it, followed):
-    """Conjunto ou reprodução de um artista seguido (para o botão "Reproduções" dos Usados)."""
+    """Reprodução ou edição especial (botão "Reproduções" dos Usados): de um artista seguido
+    ou da Imprensa Nacional. Só conta o que o próprio título (ou o início da descrição) diz."""
+    title = str(it.get("title") or "")
+    if it.get("incm"):
+        return bool(REPRO_RE.search(title))
     if it.get("artist") not in followed:
         return False
-    title = str(it.get("title") or "")
-    text = title + " " + str(it.get("description") or "")[:400]
-    return bool(REPRO_RE.search(title) or (it.get("tipo") == "Reprodução ou cartaz") or
-                (REPRO_RE.search(text) and it.get("area") == "Usados"))
+    return bool(REPRO_RE.search(title) or REPRO_RE.search(str(it.get("description") or "")[:300]))
 
 
 def detect_artist(text, artists=()):
