@@ -83,7 +83,7 @@ jobs:
             EXTRA="$(printf '%s' "$ISSUE_TITLE" | sed 's/^Pesquisar:[[:space:]]*//')"
             ONLY="--so-extra"
           fi
-          python scout/scout_runner.py --extra "$EXTRA" $ONLY --max-minutos 45
+          python scout/scout_runner.py --extra "$EXTRA" $ONLY --max-minutos 80
       - name: Guardar resultados
         run: |
           git config user.name "caca-arte-bot"
