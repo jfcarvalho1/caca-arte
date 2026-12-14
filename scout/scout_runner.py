@@ -170,9 +170,9 @@ def is_incm(it, from_collection=False):
 _TEC = r"(?:serigrafias?|gravuras?|litografias?|estampas?|reprodu[cç][oõ]es|desenhos|pranchas|aguarelas)"
 REPRO_RE = re.compile(
     r"reprodu[cç]|fac[- ]?s[ií]mile|\bpastas?\b|portf[oó]lio|portfolio|"
-    r"[aá]lbum (?:de|com) " + _TEC + r"|\bestampas?\b|\bpranchas?\b|\boffset\b|gicl[eé]e|"
+    r"[aá]lbum (?:de|com) " + _TEC + r"|\boffset\b|gicl[eé]e|"
     r"edi[cç][aã]o (?:especial|limitada|numerada|de luxo|comemorativa|de arte|de bibli[oó]filo)|"
-    r"\btiragem\b|exemplar numerado|numerad[oa] e assinad|"
+    r"tiragem (?:especial|limitada)|"
     r"(?:acompanhad[oa]s? de|com) (?:uma |duas |\d+ )?(?:serigrafia|gravura|litografia)|"
     r"\b\d{1,3}\s+" + _TEC + r"|\b(?:dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|doze|vinte)\s+" + _TEC + r"|"
     r"varia[cç][oõ]es\s+camonianas|\bcartaz(?:es)?\b|\bposters?\b|affiche", re.I)
@@ -186,9 +186,9 @@ def is_repro(it, followed):
     title = str(it.get("title") or "")
     if it.get("incm"):
         return bool(REPRO_RE.search(title))
-    if it.get("artist") not in followed:
+    if it.get("artist") not in followed or it.get("area") == "Arte":
         return False
-    return bool(REPRO_RE.search(title) or REPRO_RE.search(str(it.get("description") or "")[:300]))
+    return bool(REPRO_RE.search(title))
 
 
 def detect_artist(text, artists=()):

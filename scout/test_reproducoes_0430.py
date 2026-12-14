@@ -16,6 +16,7 @@ class Repro(unittest.TestCase):
         self.assertTrue(self.t("Júlio Resende Variações Camonianas 12 serigrafias", "Júlio Resende"))
         self.assertTrue(self.t("Almada Negreiros 26 desenhos edição", "Almada Negreiros"))
         self.assertTrue(self.t("Amadeo portfólio estampas"))
+        self.assertFalse(self.t("Vieira da Silva litografia numerada e assinada", "Vieira da Silva"))
         self.assertFalse(self.t("Amadeo quadro", tipo="Reprodução ou cartaz"))
 
     def test_incm(self):
