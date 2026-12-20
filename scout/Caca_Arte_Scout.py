@@ -38,7 +38,7 @@ import logging, os, hashlib
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = "0.4.31"
+VERSION = "0.4.32"
 import sys
 APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 (APP_DIR / "data").mkdir(exist_ok=True)
@@ -91,7 +91,7 @@ def _build_ssl_contexts():
 
 _SSL_CONTEXTS = _build_ssl_contexts()
 
-ARTISTS = ["Cruzeiro Seixas", "Noronha da Costa", "José de Guimarães", "Manuel Cargaleiro", "Luzia Lage", "Alfredo Luz", "Sofia Areal", "Paula Rego", "Nadir Afonso", "Júlio Pomar", "Júlio Resende", "João Cutileiro", "Kiki Lima", "Filipe Curado", "Xico Lucena", "Rogério Abreu", "Mário Cesariny", "Artur Bual", "Amadeo de Souza-Cardoso", "Almada Negreiros", "Vieira da Silva", "Cristina Troufa"]
+ARTISTS = ["Cruzeiro Seixas", "Noronha da Costa", "José de Guimarães", "Manuel Cargaleiro", "Luzia Lage", "Alfredo Luz", "Sofia Areal", "Paula Rego", "Nadir Afonso", "Júlio Pomar", "Júlio Resende", "João Cutileiro", "Kiki Lima", "Filipe Curado", "Xico Lucena", "Rogério Abreu", "Mário Cesariny", "Artur Bual", "Amadeo de Souza-Cardoso", "Almada Negreiros", "Vieira da Silva", "Cristina Troufa", "José-Augusto França"]
 CATEGORIES = ["Todas", "Livros", "Catálogos", "Serigrafias", "Gravuras", "Pinturas", "Guaches e aguarelas", "Esculturas", "Desenhos", "Fotografias", "Posters e cartazes"]
 PATTERNS = {"Livros": r"livro|book|monografia", "Catálogos": r"catálogo|catalog", "Serigrafias": r"serigrafia|serigraph|screenprint|silkscreen", "Gravuras": r"gravura|etching|lithograph|litografia|xilogravura", "Pinturas": r"pintura|painting|óleo|oil on|acrílico|acrylic", "Guaches e aguarelas": r"guache|gouache|aguarela|watercolou?r", "Esculturas": r"escultura|sculpture|cerâmica|ceramic", "Desenhos": r"desenho|drawing|lápis|grafite", "Fotografias": r"fotografia|photograph", "Posters e cartazes": r"poster|cartaz|affiche"}
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36"
@@ -620,6 +620,8 @@ SOURCE_DOMAINS = {
     "Art4All": "art4all.pt",
     "Culturas Galeria": "culturas.pt",
     "Clube Rastro": "cluberastro.art",
+    "Place des Arts": "place-des-arts.com",
+    "1870 Livros": "1870livros.com",
     "Galeria Sete": "galeriasete.com",
     "Galeria Nicolau Nasoni": "galerianicolaunasoni.pt",
     "MundoMolduras": "mundomolduras.com",
@@ -671,7 +673,7 @@ SOURCE_DOMAINS = {
 # Organização funcional das fontes: arte, livros e classificados úteis para ambos.
 ART_SOURCES = [
     "P55.art", "Galeria São Mamede", "Underdogs Gallery", "Centro Português de Serigrafia",
-    "Art4All", "Culturas Galeria", "TWOART Gallery", "Galeria 111", "In7Artes", "Clube Rastro", "Galeria Nicolau Nasoni", "Galeria Sete",
+    "Art4All", "Culturas Galeria", "TWOART Gallery", "Galeria 111", "In7Artes", "Clube Rastro", "Galeria Nicolau Nasoni", "Galeria Sete", "Place des Arts",
     "Artsy Buy Now", "Obras de Arte", "ArtMajeur Portugal", "Selency", "Pamono", "1stDibs",
 ]
 # Fontes retiradas das pesquisas em 22-11-2026: o endereço registado não abriu
@@ -907,6 +909,8 @@ DIRECT_ART = {
     "Underdogs Gallery": lambda a, c, l: adapters.search_shopify_store(a, c, l, get, PATTERNS, "https://www.under-dogs.net", "Underdogs Gallery"),
     "Galeria Nicolau Nasoni": lambda a, c, l: adapters.search_squarespace_store(a, c, l, get, PATTERNS, "https://galerianicolaunasoni.pt", "/arte", "Galeria Nicolau Nasoni"),
     "Galeria Sete": lambda a, c, l: adapters.search_woo_any(a, c, l, get, PATTERNS, "https://galeriasete.com", "Galeria Sete"),
+    "Place des Arts": lambda a, c, l: adapters.search_shopify_store(a, c, l, get, PATTERNS, "https://place-des-arts.com", "Place des Arts"),
+    "1870 Livros": lambda a, c, l: adapters.search_wp_rss_shop(a, c, l, get, PATTERNS, "https://1870livros.com", "1870 Livros"),
     "Clube Rastro": lambda a, c, l: adapters.search_shopify_store(a, c, l, get, PATTERNS, "https://www.cluberastro.art", "Clube Rastro"),
     "TWOART Gallery": lambda a, c, l: adapters.search_woocommerce_store(a, c, l, get, PATTERNS, "https://twoart.net", "TWOART Gallery"),
     "Centro Português de Serigrafia": lambda a, c, l: adapters.search_cps(a, c, l, get, PATTERNS),

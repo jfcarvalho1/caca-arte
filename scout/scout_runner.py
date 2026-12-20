@@ -37,7 +37,7 @@ EXTRA_ARTISTS = DATA_DIR / "artistas_extra.json"
 # bloqueiam pedidos automáticos e só gastariam tempo.
 AREAS = {
     "Arte": ["Galeria São Mamede", "Underdogs Gallery", "Centro Português de Serigrafia",
-             "Art4All", "Culturas Galeria", "TWOART Gallery", "Clube Rastro", "Galeria Nicolau Nasoni", "Galeria Sete"],
+             "Art4All", "Culturas Galeria", "TWOART Gallery", "Clube Rastro", "Galeria Nicolau Nasoni", "Galeria Sete", "Place des Arts"],
     # In7Artes retirada (01-12-2026): páginas de obras sem venda online nem
     # indicação de disponibilidade.
     # P55.art: a Cloudflare recusa servidores na nuvem (HTTP 403); a app lê a P55
@@ -46,7 +46,7 @@ AREAS = {
                "Esconderijo dos Livros", "Alfarrabista Caldeira", "Alfarrabista Terra Média", "Livraria Ler com Gosto",
                "Livraria Castro e Silva", "Livraria do Bairro", "Livraria Ultramarina", "Manuseado",
                "Livraria Candelabro", "Doutro Tempo", "Livraria Olisipo", "Khronos Bazaar",
-               "In-Libris", "IberLibro / AbeBooks", "Eu Ando A Ler", "Ecolivros"],
+               "In-Libris", "IberLibro / AbeBooks", "Eu Ando A Ler", "Ecolivros", "1870 Livros"],
     "Usados": ["OLX", "CustoJusto", "Wallapop", "Vinted", "Marktplaats"],
 }
 # eBay só entra quando as chaves da API oficial estão configuradas (GitHub Secrets).
@@ -78,20 +78,21 @@ VERIFY_SOURCES = {
 }
 KEEP_FAILED_DAYS = 3
 # Artistas pesquisados só em algumas secções (os restantes: em todas).
-ARTIST_AREAS = {"Mário Cesariny": ("Livros", "Usados")}
+ARTIST_AREAS = {"Mário Cesariny": ("Livros", "Usados"), "José-Augusto França": ("Livros", "Usados")}
 
 
 # --------------------------------------------------------------------------
 # Tipo de obra (filtro "Tipo" na app) e Imprensa Nacional-Casa da Moeda (0.4.15)
 # --------------------------------------------------------------------------
 TIPOS = [
+    ("Postal", r"\bpostais?\b|bilhetes? postais?|post ?cards?|carte postale|cartes postales|cartolina postal"),
     ("Escultura", r"escultura|sculpture|bronze|estatueta"),
     ("Cerâmica e azulejo", r"cer[aâ]mica|azulejo|fai[aâ]n[cç]a|porcelana|ceramic|painel de azulejo"),
     ("Serigrafia", r"serigraf|silk ?screen|screen ?print|serigraph"),
     ("Litografia", r"litograf|lithograph"),
     ("Gravura", r"gravura|[aá]gua[- ]forte|xilogravura|linogravura|calcogravura|etching|engraving|ponta[- ]seca|aquatinta"),
     ("Tapeçaria", r"tape[cç]aria|tapestry|arraiolos"),
-    ("Reprodução ou cartaz", r"reprodu[cç]|fac[- ]?s[ií]mile|poster|cartaz|affiche|offset|gicl[eé]e|impress[aã]o digital|estampas?\b|postais?\b"),
+    ("Reprodução ou cartaz", r"reprodu[cç]|fac[- ]?s[ií]mile|poster|cartaz|affiche|offset|gicl[eé]e|impress[aã]o digital|estampas?\b"),
     ("Livro ou catálogo", r"\blivros?\b|cat[aá]logo|monografia|\bedi[cç][aã]o\b|isbn|\bbook|\bp[aá]ginas\b|\bpp\.|brochado|encaderna|\bobra completa|revista|exemplar"),
     ("Pintura", r"pintura|[oó]leo|acr[ií]lico|guache|gouache|aguarela|watercolou?r|oil on|t[eé]cnica mista|mixed media|tinta sobre tela"),
     ("Desenho", r"desenho|drawing|grafite|carv[aã]o|tinta[- ]da[- ]china|l[aá]pis|pastel|sanguínea"),
@@ -142,7 +143,7 @@ def _all_words_in(query, text):
 INCM_SOURCES = ["OLX", "CustoJusto", "Vinted", "Wallapop", "Livraria Castro e Silva", "Livraria Olisipo",
                 "Livraria Ler com Gosto", "Livraria Candelabro", "In-Libris", "IberLibro / AbeBooks",
                 "Alfarrabista Manuel Ferreira", "Livraria Alfarrabista Liliana Queiroz", "Livraria Sá da Costa",
-                "Esconderijo dos Livros", "Manuseado", "Livraria Ultramarina", "Eu Ando A Ler", "Ecolivros"]
+                "Esconderijo dos Livros", "Manuseado", "Livraria Ultramarina", "Eu Ando A Ler", "Ecolivros", "1870 Livros"]
 KNOWN_ARTISTS = ["Almada Negreiros", "Vieira da Silva", "Amadeo de Souza-Cardoso", "Amadeo", "Malangatana", "Mário Eloy",
                  "Dominguez Alvarez", "Lima de Freitas", "Artur Bual", "Graça Morais", "Menez", "Jorge Barradas",
                  "Carlos Botelho", "Bernardo Marques", "Stuart Carvalhais", "Rafael Bordalo Pinheiro", "Columbano",

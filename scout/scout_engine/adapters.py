@@ -1508,3 +1508,58 @@ def search_woo_catalog(artist, category, limit, fetch, patterns, base, source):
                              shipping="Livraria em Portugal"))
     out.sort(key=lambda x: (x["price"] is None, x["price"] or 0))
     return out[:limit]
+
+
+def _rss_price(text):
+    m = re.findall(r"(\d{1,5}(?:[.,]\d{2})?)\s*(?:€|euros?)\b", text, re.I) or \
+        re.findall(r"(?:pre[cç]o|valor)\s*:?\s*€?\s*(\d{1,5}(?:[.,]\d{2})?)", text, re.I)
+    return float(m[-1].replace(".", "").replace(",", ".") if "," in m[-1] else m[-1]) if m else None
+
+
+def search_wp_rss_shop(artist, category, limit, fetch, patterns, base, source, max_pages=15):
+    """Livraria feita num blogue WordPress (ex.: 1870 Livros): cada livro é um artigo com o preço.
+    Usa o feed RSS da pesquisa do blogue; se o preço não vier no feed, abre o artigo (máx. max_pages)."""
+    import xml.etree.ElementTree as ET
+    base = base.rstrip("/")
+    raw = fetch("%s/?s=%s&feed=rss2" % (base, quote(artist)), 25)
+    root = ET.fromstring(raw)
+    ns = {"content": "http://purl.org/rss/1.0/modules/content/", "media": "http://search.yahoo.com/mrss/"}
+    out, opened = [], 0
+    for it in root.iter("item"):
+        title = html.unescape((it.findtext("title") or "").strip())
+        link = (it.findtext("link") or "").strip()
+        body = it.findtext("content:encoded", default="", namespaces=ns) or it.findtext("description") or ""
+        text = _strip(body)
+        if not link or not artist_in(artist, title + " " + text[:2000]):
+            continue
+        if re.search(r"\b(vendid[oa]|esgotad[oa]|reservad[oa])\b", fold(title + " " + text[:400])):
+            continue
+        if not category_ok(category, title + " " + text, patterns):
+            continue
+        price = _rss_price(text)
+        img = ""
+        m = it.find("media:content", ns)
+        if m is None:
+            m = it.find("media:thumbnail", ns)
+        if m is not None:
+            img = m.get("url", "")
+        if not img:
+            mi = re.search(r'<img[^>]+src="([^"]+)"', body)
+            img = mi.group(1) if mi else ""
+        if price is None and opened < max_pages:
+            opened += 1
+            try:
+                page = fetch(link, 20).decode("utf-8", "replace")
+                art = page.split("entry-content", 1)[-1][:20000]
+                if re.search(r"\b(vendid[oa]|esgotad[oa])\b", fold(_strip(art)[:600])):
+                    continue
+                price = _rss_price(_strip(art))
+                if not img:
+                    mi = re.search(r'property="og:image" content="([^"]+)"', page)
+                    img = mi.group(1) if mi else ""
+            except Exception:
+                pass
+        out.append(make_item(artist, source, title, link, price, img, text[:400],
+                             availability="À venda (encomenda por contacto com a livraria)",
+                             published=it.findtext("pubDate") or ""))
+    return out[:limit]
