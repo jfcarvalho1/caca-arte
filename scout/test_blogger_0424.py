@@ -13,6 +13,8 @@ FEED = {"feed": {"entry": [
      "link": [{"rel": "alternate", "href": "https://euandoaler.blogspot.com/2026/09/j.html"}]},
     {"title": {"$t": "Livro Cesariny VENDIDO"}, "content": {"$t": "Mário Cesariny 20,00€"},
      "link": [{"rel": "alternate", "href": "https://euandoaler.blogspot.com/2026/09/v.html"}]},
+    {"title": {"$t": "Livro Pena Capital"}, "content": {"$t": "Autor: Mário Cesariny. " + "Muito ilustrado. " * 30 + "INDISPONÍVEL"},
+     "link": [{"rel": "alternate", "href": "https://euandoaler.blogspot.com/2026/09/i.html"}]},
 ]}}
 
 

@@ -1314,13 +1314,46 @@ def search_livraria_bairro(artist, category, limit, fetch, patterns):
     return results[:limit]
 
 
-def _author_match(artist, text):
-    """Aceita também o nome invertido dos catálogos ('Negreiros, Almada')."""
-    if artist_in(artist, text):
+# Outras palavras do nome completo dos artistas seguidos, tal como aparecem nos catálogos
+# ("Negreiros, José de Almada"). Qualquer outra palavra indica outra pessoa.
+FULL_NAME_WORDS = {
+    "almada negreiros": {"jose", "sobral"},
+    "vieira da silva": {"maria", "helena", "elena"},
+    "cruzeiro seixas": {"artur", "manuel", "rodrigues"},
+    "noronha da costa": {"luis"},
+    "mario cesariny": {"vasconcelos"},
+    "artur bual": {"mendes", "sousa"},
+}
+# Seguidos só pelo apelido: "Vieira da Silva, Ana Karina" contém o nome mas é outra pessoa.
+SURNAME_ONLY = {"almada negreiros", "vieira da silva", "cruzeiro seixas", "noronha da costa"}
+_NAME_PARTICLES = {"de", "da", "do", "das", "dos", "e"}
+
+
+def _same_person(artist, name):
+    """O nome tem todas as palavras do artista, por qualquer ordem, e nenhuma de outra pessoa."""
+    wanted = set(re.findall(r"[a-z]+", fold(artist))) - _NAME_PARTICLES
+    words = set(re.findall(r"[a-z]+", fold(name))) - _NAME_PARTICLES
+    known = FULL_NAME_WORDS.get(fold(artist), set())
+    allowed = known | {w[0] for w in known}
+    return bool(wanted) and wanted <= words and words - wanted <= allowed
+
+
+def _author_match(artist, author):
+    """Compara com o campo do autor, aceitando o nome invertido dos catálogos
+    ('Guimarães, José de'). Cada autor é visto em separado: 'Guimarães, José Carlos'
+    ou 'Guimarães, Ana ; Silva, José' não são José de Guimarães."""
+    if fold(artist) not in SURNAME_ONLY and artist_in(artist, author):
         return True
-    toks = [t for t in fold(artist).split() if len(t) > 2]
-    f = fold(text)
-    return bool(toks) and all(re.search(r"\b%s\b" % re.escape(t), f) for t in toks)
+    for person in re.split(r"[;/|&]|\s(?:e|y|and|et)\s", author):
+        names = [re.sub(r"\([^)]*\)?", " ", person),   # "Rego, Paula (Ilust.)"
+                 re.sub(r"[()]", " ", person)]         # "CARGALEIRO. (Manuel)"
+        names += re.split(r"\([^)]*\)?", person)       # "Millares (artist) Franca, Jose-Augusto"
+        parts = person.split(",")
+        if len(parts) > 2:                             # "Dora Vallier, Vieira da Silva, Guy Weelen"
+            names += parts
+        if any(_same_person(artist, n) for n in names):
+            return True
+    return False
 
 
 def search_olisipo(artist, category, limit, fetch, patterns):
@@ -1337,7 +1370,7 @@ def search_olisipo(artist, category, limit, fetch, patterns):
         seen.add(link.group(2))
         author = _strip((re.search(r'class="autor_obra">(.*?)</span>', blk, re.S) or [None, ""])[1])
         title = html.unescape(img.group(2)).strip(" .") if img else _strip((re.search(r'class="titulo_obra">(.*?)</span>', blk, re.S) or [None, ""])[1])
-        if not _author_match(artist, author + " " + title) or not category_ok(category, title, patterns):
+        if not (artist_in(artist, title) or _author_match(artist, author)) or not category_ok(category, title, patterns):
             continue
         pr = re.search(r'itemprop="price" content="([\d.]+)"', blk)
         results.append(make_item(artist, "Livraria Olisipo", (author + " — " + title).strip(" —"),
@@ -1360,7 +1393,7 @@ def search_khronos(artist, category, limit, fetch, patterns):
         seen.add(a.group(2))
         author = _strip((re.search(r"<p[^>]*>(.*?)</p>", blk, re.S) or [None, ""])[1])
         title = _strip(a.group(3))
-        if not _author_match(artist, author + " " + title) or not category_ok(category, title, patterns):
+        if not (artist_in(artist, title) or _author_match(artist, author)) or not category_ok(category, title, patterns):
             continue
         price = parse_price(_strip((re.search(r'class="book-box-footer">(.*?)<a', blk, re.S) or [None, ""])[1]))
         img = re.search(r'<img src="([^"]+)"', blk)
@@ -1449,7 +1482,8 @@ def search_blogger_shop(artist, category, limit, fetch, patterns, base, source):
         # Nome completo seguido (evita "José ... Editora Guimarães" a contar como José de Guimarães).
         if not artist_in(artist, title + " " + text[:1500]) or not category_ok(category, title + " " + text, patterns):
             continue
-        if re.search(r"\b(vendid[oa]|esgotad[oa])\b", fold(title + " " + text[:300])):
+        # A Eu Ando A Ler escreve "INDISPONÍVEL" em maiúsculas no fim do texto.
+        if re.search(r"\b(vendid[oa]|esgotad[oa])\b", fold(title + " " + text[:300])) or re.search(r"\bINDISPON[IÍ]VEL\b", text):
             continue
         prices = re.findall(r"(\d{1,5}(?:\.\d{3})*,\d{2})\s*(?:€|eur)", text, re.I)
         price = float(prices[-1].replace(".", "").replace(",", ".")) if prices else None
