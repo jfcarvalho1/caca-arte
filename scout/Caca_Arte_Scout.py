@@ -38,7 +38,7 @@ import logging, os, hashlib
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = "0.4.32"
+VERSION = "0.4.33"
 import sys
 APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 (APP_DIR / "data").mkdir(exist_ok=True)
@@ -622,6 +622,7 @@ SOURCE_DOMAINS = {
     "Clube Rastro": "cluberastro.art",
     "Place des Arts": "place-des-arts.com",
     "1870 Livros": "1870livros.com",
+    "Mbooks": "mbooks.pt",
     "Galeria Sete": "galeriasete.com",
     "Galeria Nicolau Nasoni": "galerianicolaunasoni.pt",
     "MundoMolduras": "mundomolduras.com",
@@ -952,6 +953,7 @@ DIRECT_USED = {
     "Livraria Fernando Santos": lambda a, c, l: adapters.search_woo_any(a, c, l, get, PATTERNS, "https://livrariafernandosantos.com", "Livraria Fernando Santos"),
     "Quimera Livros": lambda a, c, l: adapters.search_shopify_store(a, c, l, get, PATTERNS, "https://quimeralivros.com", "Quimera Livros"),
     "Ecolivros": lambda a, c, l: adapters.search_woo_catalog(a, c, l, get, PATTERNS, "https://ecolivros.pt", "Ecolivros"),
+    "Mbooks": lambda a, c, l: adapters.search_woocommerce_store(a, c, l, get, PATTERNS, "https://mbooks.pt", "Mbooks"),
     "Eu Ando A Ler": lambda a, c, l: adapters.search_blogger_shop(a, c, l, get, PATTERNS, "https://euandoaler.blogspot.com", "Eu Ando A Ler"),
     "Livraria Olisipo": lambda a, c, l: adapters.search_olisipo(a, c, l, get, PATTERNS),
     "Khronos Bazaar": lambda a, c, l: adapters.search_khronos(a, c, l, get, PATTERNS),

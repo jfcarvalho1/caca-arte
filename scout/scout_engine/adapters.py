@@ -702,7 +702,8 @@ def search_shopify_store(artist, category, limit, fetch, patterns, base, source)
 def search_woocommerce_store(artist, category, limit, fetch, patterns, base, source):
     """Loja WooCommerce com Store API pública (TwoArt, ...)."""
     base = base.rstrip("/")
-    data = _get_json(fetch, f"{base}/wp-json/wc/store/v1/products?search={quote(artist)}&per_page=100")
+    # Sem hífen, a loja encontra as duas grafias ("José-Augusto" e "José Augusto").
+    data = _get_json(fetch, f"{base}/wp-json/wc/store/v1/products?search={quote(artist.replace('-', ' '))}&per_page=100")
     out = []
     for p in data if isinstance(data, list) else []:
         text = clean_text(p.get("name", "") + " " + p.get("description", "") + " " + p.get("short_description", ""))
