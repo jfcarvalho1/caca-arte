@@ -1482,11 +1482,15 @@ def search_blogger_shop(artist, category, limit, fetch, patterns, base, source):
         # Nome completo seguido (evita "José ... Editora Guimarães" a contar como José de Guimarães).
         if not artist_in(artist, title + " " + text[:1500]) or not category_ok(category, title + " " + text, patterns):
             continue
-        # A Eu Ando A Ler escreve "INDISPONÍVEL" em maiúsculas no fim do texto.
-        if re.search(r"\b(vendid[oa]|esgotad[oa])\b", fold(title + " " + text[:300])) or re.search(r"\bINDISPON[IÍ]VEL\b", text):
+        if re.search(r"\b(vendid[oa]|esgotad[oa])\b", fold(title + " " + text[:300])):
             continue
         prices = re.findall(r"(\d{1,5}(?:\.\d{3})*,\d{2})\s*(?:€|eur)", text, re.I)
         price = float(prices[-1].replace(".", "").replace(",", ".")) if prices else None
+        # A Eu Ando A Ler marca os livros indisponíveis com "#" no título e troca o preço por
+        # "INDISPONÍVEL" ou "Para ser notificado(a)...". Com preço, só faltam alguns volumes.
+        if price is None and (title.startswith("#") or
+                              re.search(r"\bindisponivel\b|quando estiver disponivel", fold(text))):
+            continue
         img = ((e.get("media$thumbnail") or {}).get("url") or "")
         img = re.sub(r"/s\d+(-c)?/", "/s600/", img)
         results.append(make_item(artist, source, title, link, price, img, text[:400],
