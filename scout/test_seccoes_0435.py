@@ -44,6 +44,11 @@ class LivrosInfantis(unittest.TestCase):
         self.assertTrue(r.is_bd(ad("A Menina do Mar", "Noronha da Costa"), F, "Ilustrações de Luís Noronha da Costa"))
         self.assertFalse(r.is_bd(ad("A Nau Catrineta", "José de Guimarães"), F, "Livro antigo"))
 
+    def test_outros_titulos(self):
+        self.assertTrue(r.is_bd(ad("O cão que comia a chuva - Richard Zimler", "Júlio Pomar"), F, ""))
+        self.assertTrue(r.is_bd(ad("Álbum de família, Jorge Listopad", "José de Guimarães"), F, "com José de Guimarães"))
+        self.assertFalse(r.is_bd(ad("Álbum de família antigo", "José de Guimarães"), F, "Fotografias"))
+
     def test_bloco_operatorio(self):
         self.assertTrue(r.is_bd(ad("Julio Resende ‘Bloco Operatorio’", "Júlio Resende"), F, "Junho 2000"))
         self.assertFalse(r.is_bd(ad("Enfermagem em Bloco Operatório", "Júlio Resende"), F, "Lidel"))

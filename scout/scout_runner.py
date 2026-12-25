@@ -235,6 +235,16 @@ BD_WORKS = [
     ("Paula Rego", "Peter Pan", "*"),
     ("Vieira da Silva", "Os Dois Esquimós", "*"),
     ("Vieira da Silva", "Vieira da Silva Desvenda um Mistério", ""),
+    # Catálogo da BNP (José de Guimarães) e bibliografia da Fundação Júlio Pomar
+    ("José de Guimarães", "Álbum de Família", "*"),
+    ("José de Guimarães", "As Palavras da Tribo", "*"),
+    ("Júlio Pomar", "O Cão que Comia a Chuva", ""),
+    ("Júlio Pomar", "La Chasse au Snark", "*"),
+    ("Paula Rego", "Barba Azul, Papão", "*"),
+    # Livros para crianças sobre os artistas
+    ("Paula Rego", "Virar o Medo ao Contrário", ""),
+    ("Almada Negreiros", "Viva o Almada Pim", ""),
+    ("Amadeo de Souza-Cardoso", "Violeta e Índigo Descobrem Amadeo", ""),
 ]
 BD_TITLE_SOURCES = ["OLX", "CustoJusto", "Vinted", "Wallapop", "IberLibro / AbeBooks"]
 # Livro para crianças, e não só a palavra "crianças" (há quadros de crianças).
