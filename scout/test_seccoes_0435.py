@@ -103,5 +103,28 @@ class Pesquisa(unittest.TestCase):
         self.assertIn("Luís Liberato", r.app.ARTISTS)
 
 
+class FalsosResultados(unittest.TestCase):
+    """Casos vistos na pesquisa real de 25-12-2026."""
+    def test_cromos_de_basebol(self):
+        for t, d in (("2023 Topps Chrome Luis Liberato RC Auto #RA-LL Padres", ""),
+                     ("Luis Liberato 2023 Choice El Paso Chihuahuas #06", "Ungraded.")):
+            self.assertTrue(r.is_homonym(ad(t, "Luís Liberato", d)), t)
+        self.assertFalse(r.is_homonym(ad("Luis Liberato - Habitat XXVI", "Luís Liberato", "Acrílico sobre tela", "Arte")))
+        self.assertFalse(r.is_homonym(ad("Serigrafia Luís Liberato", "Luís Liberato", "Assinada")))
+        self.assertFalse(r.is_homonym(ad("Baseball", "Paula Rego")))
+
+    def test_infantil_longe_do_artista(self):
+        full = "Escreveu também literatura infantil. " + "x " * 300 + "Bichos, ilustrado por Júlio Pomar"
+        self.assertFalse(r.is_bd(ad("A Caminhada", "Júlio Pomar"), F, full))
+
+    def test_so_a_capa(self):
+        self.assertFalse(r.is_bd(ad("Terra com Sede", "Júlio Pomar"), F, "Um conto. Capa ilustrada por Júlio Pomar"))
+        self.assertTrue(r.is_bd(ad("Outro livro", "Júlio Pomar"), F, "Um conto. Ilustrado por Júlio Pomar"))
+
+    def test_livros_confirmados(self):
+        self.assertTrue(r.is_bd(ad("7889 O Grande Pintor de Conceição de Sousa Gomes", "Júlio Resende"), F, ""))
+        self.assertTrue(r.is_bd(ad("Tesouros Poéticos da Literatura Portuguesa para Crianças", "Júlio Pomar"), F, "Ilustrações de Júlio Pomar"))
+
+
 if __name__ == "__main__":
     unittest.main()

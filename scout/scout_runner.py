@@ -245,6 +245,9 @@ BD_WORKS = [
     ("Paula Rego", "Virar o Medo ao Contrário", ""),
     ("Almada Negreiros", "Viva o Almada Pim", ""),
     ("Amadeo de Souza-Cardoso", "Violeta e Índigo Descobrem Amadeo", ""),
+    ("Júlio Resende", "O Grande Pintor", "Conceição de Sousa Gomes"),
+    ("Júlio Pomar", "Tesouros Poéticos da Literatura Portuguesa para Crianças", "*"),
+    ("Júlio Pomar", "Primeiro Livro de Poesia", "*"),  # há anúncios que o dão como ilustrador
 ]
 BD_TITLE_SOURCES = ["OLX", "CustoJusto", "Vinted", "Wallapop", "IberLibro / AbeBooks"]
 # Livro para crianças, e não só a palavra "crianças" (há quadros de crianças).
@@ -255,6 +258,8 @@ KIDS_RE = re.compile(r"\binfantil\b|\binfantis\b|infanto|\bjuvenil\b|para (?:as 
 BD_NOT_BOOK = re.compile(r"serigraf|litograf|\bgravura|[aá]gua[- ]?forte|etching|lithograph|\bprint\b|azulejo|faian[cç]a|"
                          r"exhibition catalog|marlborough|covilhete|caneca|\bprato\b|\bdvd\b|\bpostal|\bpostais|cartaz|\bposter", re.I)
 BD_SOURCES = ["OLX", "CustoJusto", "Vinted", "IberLibro / AbeBooks"]
+KIDS_NEAR = 250  # idem, entre "infantil"/"conto" e "ilustrado por <artista>"
+COVER_ONLY = re.compile(r"\b(?:capa|cover) (?:ilustrada|illustrated)\b")  # só a capa é do artista
 BD_NEAR = 150  # distância máxima (caracteres) entre o artista e "banda desenhada" na descrição
 # "Galeria Municipal Artur Bual" é o local de muitas exposições (e do festival de BD da Amadora),
 # não uma participação do artista.
@@ -316,7 +321,10 @@ def is_bd(it, followed, text=None):
            for p in (x - len(title) - 3 for x in spots)):
         return True
     plain = _plain(full)
-    if KIDS_RE.search(plain) and _illustrated_by(artist, full):
+    # As duas indicações têm de estar perto uma da outra: em listas de vários livros e em
+    # biografias do autor, "infantil" refere-se muitas vezes a outra obra.
+    inside = COVER_ONLY.sub(" ", plain)
+    if any(_illustrated_by(artist, inside[max(0, m.start() - KIDS_NEAR):m.end() + KIDS_NEAR]) for m in KIDS_RE.finditer(inside)):
         return True
     # "Livro infantil ... sobre o pintor"
     return bool(re.search(r"\blivro (?:\w+ ){0,6}(?:infantil|para criancas|dirigido a criancas)\b", plain) and _artist_spots(artist, title))
@@ -409,6 +417,18 @@ def detect_artist(text, artists=()):
         if len(a) > 6 and artist_in(a, text):
             return a
     return ""
+
+
+# Luis Liberato é também um jogador de basebol: o eBay devolve centenas de cromos dele.
+SPORT_CARD = re.compile(r"\btopps\b|\bbowman\b|\bpanini\b|baseball|b[eé]isbol|basebol|\bmlb\b|\brookie\b|\brefractor|"
+                        r"\b(?:un)?graded\b|non grad[ée]e|\bpadres\b|\bmariners\b|\brainiers\b|game[- ]used|trading card", re.I)
+HOMONYMS = {"Luís Liberato": SPORT_CARD}
+
+
+def is_homonym(it):
+    """Anúncio de outra pessoa com o mesmo nome de um artista seguido."""
+    rx = HOMONYMS.get(it.get("artist"))
+    return bool(rx and it.get("area") == "Usados" and rx.search(f"{it.get('title') or ''} {it.get('description') or ''}"))
 
 
 def is_sold_text(it):
@@ -685,6 +705,8 @@ def main():
             status.append(st)
             print(f"Usados  {label:40} ok={st['ok']:3} falhas={st['failed']:3} resultados={st['results']}")
 
+    found = {k: it for k, it in found.items() if not is_homonym(it)}
+    old_items = {k: it for k, it in old_items.items() if not is_homonym(it)}
     items, new_items = [], []
     for k, it in found.items():
         prev = old_items.get(k)
