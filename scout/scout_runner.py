@@ -192,6 +192,111 @@ def is_repro(it, followed):
     return bool(REPRO_RE.search(title))
 
 
+# --------------------------------------------------------------------------
+# Secções dos Usados (0.4.35): "Banda desenhada" e "Catálogos e exposições"
+# --------------------------------------------------------------------------
+# "BD" só em maiúsculas: "Bd." em alemão é volume. "Comics" só no plural: "comic" é também adjectivo.
+BD_RE = re.compile(r"(?i:bandas?\s+desenhadas?|hist[oó]rias?\s+(?:aos|em)\s+quadr(?:ad)?inhos|hist[oó]rias\s+desenhadas|"
+                   r"bandes?\s+dessin[eé]es?|\btebeos?\b|\bhistorietas?\b|novelas?\s+gr[aá]ficas?|graphic\s+novels?|"
+                   r"\bcomics\b|\bcomic\s+(?:books?|strips?)\b)|\bB\.?D\b(?!\s*\.?\s*\d)")
+# Obras de BD conhecidas dos artistas seguidos: contam mesmo que o anúncio não diga "banda desenhada".
+BD_WORKS = [("Júlio Resende", "Matulão e Matulinho"),
+            ("Almada Negreiros", "Três Histórias Desenhadas"),
+            ("Amadeo de Souza-Cardoso", "Amadeo Jorge Pinto")]  # biografia em BD, de Jorge Pinto e Eduardo Viana
+BD_SOURCES = ["OLX", "CustoJusto", "Vinted", "IberLibro / AbeBooks"]
+BD_NEAR = 150  # distância máxima (caracteres) entre o artista e "banda desenhada" na descrição
+# "Galeria Municipal Artur Bual" é o local de muitas exposições (e do festival de BD da Amadora),
+# não uma participação do artista.
+VENUE = r"(?:galeria|museu|biblioteca|escola|funda[cç][aã]o|casa|pr[eé]mio|rua|avenida|pra[cç]a|centro)\s+(?:municipal\s+|secund[aá]ria\s+|de\s+arte\s+)?"
+
+
+def _artist_spots(artist, text):
+    """Posições do nome do artista no texto, sem contar galerias, museus e ruas com o nome dele."""
+    from scout_engine.adapters import fold
+    name = fold(artist).replace("-", " ")
+    flat = fold(text).replace("-", " ")
+    flat = re.sub(fold(VENUE) + re.escape(name), lambda m: "#" * len(m.group(0)), flat)
+    return [m.start() for m in re.finditer(re.escape(name), flat)]
+
+
+def is_known_bd(artist, text):
+    return any(a == artist and _all_words_in(w, text) for a, w in BD_WORKS)
+
+
+def is_bd(it, followed, text=None):
+    """Banda desenhada ligada a um artista seguido, em qualquer área de livros ou usados."""
+    artist, title = it.get("artist"), str(it.get("title") or "")
+    if artist not in followed or it.get("area") == "Arte":
+        return False
+    desc = str(it.get("description") or "") if text is None else text
+    if is_known_bd(artist, title):
+        return True
+    full = title + " \n " + desc
+    spots = _artist_spots(artist, full)
+    if not spots:
+        return False
+    if BD_RE.search(title):
+        return True
+    return any(abs(m.start() - p) <= BD_NEAR for m in BD_RE.finditer(desc)
+               for p in (x - len(title) - 3 for x in spots))
+
+
+CAT_RE = re.compile(r"cat[aá]log|exposi[cç]|exhibition|\bexpo\b|cartaz|cartel\b|\bposters?\b|p[oó]ster|affiche|convite|invita[cçt]|"
+                    r"folheto|desdobr[aá]vel|brochura|\brevistas?\b|\bjornal\b|roteiro|monografia|retrospe[ct]", re.I)
+CAT_NO = re.compile(r"camis(?:a|ola|eta)|t-?shirt|^\s*(?:foto|photo)\b|anuncio impreso|impresi[oó]n art[ií]stica|"
+                    r"old photo|art print|augusto vieira da silva|galeria municipal artur bual", re.I)
+CAT_QUERIES = ["catálogo", "exposição"]
+CAT_SOURCES = ["OLX", "CustoJusto", "Vinted"]
+
+
+def is_catalogo(it, followed):
+    """Catálogos, cartazes, convites, revistas e livros ilustrados pelos artistas seguidos (só Usados)."""
+    artist, title = it.get("artist"), str(it.get("title") or "")
+    if artist not in followed or it.get("area") != "Usados":
+        return False
+    text = title + " " + str(it.get("description") or "")
+    if CAT_NO.search(title) or (CAT_NO.search(text) and not _artist_spots(artist, title)):
+        return False
+    if CAT_RE.search(title):
+        return True
+    from scout_engine.adapters import fold
+    name = re.escape(fold(artist).replace("-", " "))
+    return bool(re.search(r"(?:ilustra\w*|desenhos|capa)(?:\s+\w+){0,2}\s+(?:de|do|da|por|pelo|pela)\s+(?:\w+\s+){0,2}" + name,
+                          fold(text).replace("-", " ")))
+
+
+def mark_sections(it, followed):
+    """Marca o anúncio para as secções "Banda desenhada" (bd) e "Catálogos e exposições" (cat)."""
+    if it.get("bd") or is_bd(it, followed):
+        it["bd"] = True
+    if is_catalogo(it, followed):
+        it["cat"] = True
+    else:
+        it.pop("cat", None)
+
+
+def search_open(source, query, limit=200):
+    """Pesquisa numa fonte sem o filtro habitual do nome: quem chama decide o que fica.
+    Cada resultado traz em "_full" a descrição completa (a guardada é cortada)."""
+    from scout_engine import adapters as ad
+    saved = ad.artist_in, getattr(app, "artist_in", None), ad.make_item
+
+    def keep_full(artist, src, title, url, price=None, image="", description="", *a, **kw):
+        item = saved[2](artist, src, title, url, price, image, description, *a, **kw)
+        item["_full"] = ad.clean_text(description)
+        return item
+
+    try:
+        ad.artist_in, ad.make_item = (lambda a, t: True), keep_full
+        if saved[1] is not None:
+            app.artist_in = ad.artist_in
+        return app.search_one(source, query, "Todas", limit, [])
+    finally:
+        ad.artist_in, ad.make_item = saved[0], saved[2]
+        if saved[1] is not None:
+            app.artist_in = saved[1]
+
+
 def detect_artist(text, artists=()):
     from scout_engine.adapters import artist_in
     for a in list(artists) + KNOWN_ARTISTS:
@@ -431,6 +536,49 @@ def main():
         status.append(st)
         print(f"Usados  Reproduções (pesquisa)                   ok={st['ok']:3} falhas={st['failed']:3} resultados={st['results']}")
 
+    # Banda desenhada e catálogos: pesquisas próprias para cada artista seguido.
+    if not args.so_extra:
+        followed = set(app.ARTISTS)
+        bd_plan = [(a, f"{a} banda desenhada", s) for a in app.ARTISTS for s in BD_SOURCES] + \
+                  [(a, w, s) for a, w in BD_WORKS for s in BD_SOURCES]
+        cat_plan = [(a, f"{a} {w}", s) for a in app.ARTISTS for w in CAT_QUERIES for s in CAT_SOURCES]
+        for label, plan, area_of, wanted in (
+                ("Banda desenhada (pesquisa)", bd_plan, lambda s: "Usados" if s in AREAS["Usados"] else "Livros",
+                 lambda it, full: is_bd(it, followed, full)),
+                ("Catálogos (pesquisa)", cat_plan, lambda s: "Usados",
+                 lambda it, full: bool(_artist_spots(it["artist"], it["title"] + " " + full)) and is_catalogo(it, followed))):
+            st = {"area": "Usados", "source": label, "ok": 0, "failed": 0, "results": 0, "errors": []}
+            for artist, query, source in plan:
+                if time.time() - started > args.max_minutos * 60:
+                    st["errors"].append("tempo máximo atingido")
+                    break
+                try:
+                    rows = search_open(source, query)
+                except Exception as exc:  # noqa: BLE001
+                    st["failed"] += 1
+                    if len(st["errors"]) < 3:
+                        st["errors"].append(f"{source}/{query}: {type(exc).__name__}: {str(exc)[:120]}")
+                    continue
+                st["ok"] += 1
+                ok_pairs.add((source, query.casefold()))
+                for r in rows:
+                    if not r.get("url"):
+                        continue
+                    k = key_of(r["url"])
+                    item = {f: r.get(f) for f in KEEP_FIELDS if r.get(f) not in (None, "")}
+                    item.update(key=k, area=area_of(source), query=query, artist=artist)
+                    full = r.get("_full") or ""
+                    if is_sold_text(item) or not wanted(item, full):
+                        continue
+                    if label.startswith("Banda"):  # a descrição guardada é cortada: fica já decidido
+                        found.setdefault(k, item)["bd"] = True
+                        st["results"] += 1
+                    elif k not in found:
+                        found[k] = item
+                        st["results"] += 1
+            status.append(st)
+            print(f"Usados  {label:40} ok={st['ok']:3} falhas={st['failed']:3} resultados={st['results']}")
+
     items, new_items = [], []
     for k, it in found.items():
         prev = old_items.get(k)
@@ -469,6 +617,7 @@ def main():
             it["repro"] = True
         else:
             it.pop("repro", None)
+        mark_sections(it, set(app.ARTISTS))
 
     items.sort(key=lambda x: (x.get("first_seen", ""), x.get("price") or 0), reverse=True)
     out = {

@@ -77,9 +77,13 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{padding:4px 3px
     <input id="q" type="search" placeholder="Filtrar: título, técnica, fonte…" aria-label="Filtrar">
     <select id="source" aria-label="Fonte"><option value="">Todas as fontes</option></select>
   </div>
+  <div class="chips usados-only">
+    <button class="chip sec" data-sec="bd" title="Banda desenhada em que os teus artistas participaram ou que é sobre eles">Banda desenhada</button>
+    <button class="chip sec" data-sec="cat" title="Catálogos, cartazes, convites, revistas e livros ilustrados pelos teus artistas">Catálogos e exposições</button>
+    <button class="chip sec" data-sec="repro" title="Conjuntos, pastas, portfólios e reproduções e edições especiais dos teus artistas e da Imprensa Nacional">Reproduções</button>
+  </div>
   <div class="row usados-only" style="margin-top:8px">
     <select id="tipo" aria-label="Tipo"><option value="">Todos os tipos</option></select>
-    <button class="chip" id="reproBtn" title="Conjuntos, pastas, portfólios e reproduções e edições especiais dos teus artistas e da Imprensa Nacional">Reproduções</button>
   </div>
   <div class="chips">
     <button class="chip" id="onlyNew">Só novidades</button>
@@ -115,15 +119,17 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{padding:4px 3px
 const REPO = "jfcarvalho1/caca-arte";
 const PAGE = 60;
 let P55 = [], p55State = "";
-let DATA = {items: [], status: []}, area = "Arte", shown = PAGE, onlyNew = false, withPrice = false, maxPrice = null, incm = false, repro = false;
+let DATA = {items: [], status: []}, area = "Arte", shown = PAGE, onlyNew = false, withPrice = false, maxPrice = null, incm = false, sec = "";
+// Secções dos Usados (só uma de cada vez): campo do anúncio e título por cima da lista.
+const SECS = {bd: "Banda desenhada", cat: "Catálogos, exposições e livros ilustrados", repro: "Reproduções e edições especiais"};
 const TIPOS = ["Postal", "Serigrafia", "Litografia", "Gravura", "Pintura", "Desenho", "Escultura", "Cerâmica e azulejo", "Tapeçaria", "Fotografia", "Reprodução ou cartaz", "Livro ou catálogo", "Outros"];
 const $ = id => document.getElementById(id);
 const fold = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtDate = iso => { try { return new Date(iso).toLocaleDateString("pt-PT", {day:"2-digit", month:"short"}); } catch(e) { return ""; } };
 const eur = v => v == null ? "Preço sob consulta" : v.toLocaleString("pt-PT", {style:"currency", currency:"EUR", maximumFractionDigits: v % 1 ? 2 : 0});
-function save() { try { localStorage.setItem("caf", JSON.stringify({area, artist:$("artist").value, sort:$("sort").value, onlyNew, withPrice, maxPrice, source:$("source").value, tipo:$("tipo").value, incm, repro})); } catch(e) {} }
-function restore() { try { const s = JSON.parse(localStorage.getItem("caf") || "{}"); if (s.area) area = s.area; onlyNew = !!s.onlyNew; withPrice = !!s.withPrice; maxPrice = s.maxPrice ?? null; incm = !!s.incm; repro = !!s.repro; return s; } catch(e) { return {}; } }
+function save() { try { localStorage.setItem("caf", JSON.stringify({area, artist:$("artist").value, sort:$("sort").value, onlyNew, withPrice, maxPrice, source:$("source").value, tipo:$("tipo").value, incm, sec})); } catch(e) {} }
+function restore() { try { const s = JSON.parse(localStorage.getItem("caf") || "{}"); if (s.area) area = s.area; onlyNew = !!s.onlyNew; withPrice = !!s.withPrice; maxPrice = s.maxPrice ?? null; incm = !!s.incm; sec = SECS[s.sec] ? s.sec : (s.repro ? "repro" : ""); return s; } catch(e) { return {}; } }
 
 async function load(force) {
   $("upd").textContent = "a actualizar…";
@@ -179,17 +185,20 @@ async function loadP55(force) {
 function filtered() {
   const q = fold($("q").value), src = $("source").value;
   const lastRun = DATA.updated;
-  const useRepro = area === "Usados" && repro;
+  const useSec = area === "Usados" ? sec : "";
   const INCM = "__incm", useIncm = $("source").value === INCM;
   // Usados: inclui tudo o que é da Imprensa Nacional (também livros de alfarrabistas)
-  let rows = useRepro ? DATA.items.filter(it => it.repro) :
+  let rows = useSec ? DATA.items.filter(it => it[useSec]) :
     DATA.items.concat(P55).filter(it => it.area === area || (area === "Usados" && it.incm));
   // Imprensa Nacional: os artistas vêm dos próprios anúncios (todos, não só os seguidos)
   const asel = $("artist"), aprev = asel.value;
   const followed = DATA.artists || [];
-  const names = (useIncm || useRepro) ? [...new Set(rows.map(it => it.artist))].sort((x, y) =>
+  // Banda desenhada e catálogos: a lista tem todos os artistas seguidos, com o número de anúncios de cada um.
+  const counted = useSec === "bd" || useSec === "cat", perArtist = {};
+  if (counted) rows.forEach(it => perArtist[it.artist] = (perArtist[it.artist] || 0) + 1);
+  const names = (useIncm || useSec === "repro") ? [...new Set(rows.map(it => it.artist))].sort((x, y) =>
     (followed.includes(y) - followed.includes(x)) || x.localeCompare(y, "pt")) : followed;
-  asel.innerHTML = '<option value="">Todos os artistas</option>' + names.map(n => `<option>${esc(n)}</option>`).join("");
+  asel.innerHTML = '<option value="">Todos os artistas</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}${counted ? ` (${perArtist[n] || 0})` : ""}</option>`).join("");
   asel.value = names.includes(aprev) ? aprev : "";
   // Tipo de obra: só nos Usados
   const tsel = $("tipo"), tprev = tsel.value;
@@ -234,14 +243,14 @@ function render() {
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.area === area));
   $("onlyNew").classList.toggle("on", onlyNew);
   document.querySelectorAll(".usados-only").forEach(e => e.hidden = area !== "Usados");
-  $("reproBtn").classList.toggle("on", repro);
+  document.querySelectorAll(".sec").forEach(b => b.classList.toggle("on", b.dataset.sec === sec));
   $("withPrice").classList.toggle("on", withPrice);
   $("maxPriceBtn").classList.toggle("on", !!maxPrice);
   $("maxPriceBtn").textContent = maxPrice ? "Até " + eur(maxPrice) : "Preço máximo";
   const rows = filtered();
   const newN = rows.filter(isRecent).length;
   $("info").innerHTML = ($("source").value === "__incm" ? "<b>Imprensa Nacional-Casa da Moeda</b> · " : "") +
-    (area === "Usados" && repro ? "<b>Reproduções e edições especiais</b> · " : "") + rows.length + " anúncios" + (newN ? ` · ${newN} novos nos últimos 3 dias` : "") +
+    (area === "Usados" && sec ? `<b>${SECS[sec]}</b> · ` : "") + rows.length + " anúncios" + (newN ? ` · ${newN} novos nos últimos 3 dias` : "") +
     (area === "Arte" && p55State === "bloqueado" ? ' · <a style="color:var(--gold)" href="https://www.p55.art/" target="_blank" rel="noopener">P55 só no site ↗</a>' : "") +
     (area === "Arte" && !p55State ? " · a ler a P55…" : "");
   $("grid").innerHTML = rows.length ? rows.slice(0, shown).map(card).join("") :
@@ -258,7 +267,7 @@ function card(it) {
 }
 
 document.querySelectorAll(".tab").forEach(b => b.onclick = () => { area = b.dataset.area; shown = PAGE; $("source").value = ""; render(); scrollTo(0, 0); });
-$("reproBtn").onclick = () => { repro = !repro; shown = PAGE; $("artist").value = ""; $("source").value = ""; render(); scrollTo(0, 0); };
+document.querySelectorAll(".sec").forEach(b => b.onclick = () => { sec = sec === b.dataset.sec ? "" : b.dataset.sec; shown = PAGE; ["artist", "source", "tipo"].forEach(id => $(id).value = ""); render(); scrollTo(0, 0); });
 ["artist", "sort", "source", "tipo"].forEach(id => $(id).onchange = () => { shown = PAGE; render(); });
 $("q").oninput = () => { shown = PAGE; render(); };
 $("more").onclick = () => { shown += PAGE; render(); };
