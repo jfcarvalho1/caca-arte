@@ -78,7 +78,7 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{padding:4px 3px
     <select id="source" aria-label="Fonte"><option value="">Todas as fontes</option></select>
   </div>
   <div class="chips usados-only">
-    <button class="chip sec" data-sec="bd" title="Banda desenhada em que os teus artistas participaram ou que é sobre eles">Banda desenhada</button>
+    <button class="chip sec" data-sec="bd" title="Banda desenhada, livros infantis e contos ilustrados pelos teus artistas ou sobre eles">Banda desenhada</button>
     <button class="chip sec" data-sec="cat" title="Catálogos, cartazes, convites, revistas e livros ilustrados pelos teus artistas">Catálogos e exposições</button>
     <button class="chip sec" data-sec="repro" title="Conjuntos, pastas, portfólios e reproduções e edições especiais dos teus artistas e da Imprensa Nacional">Reproduções</button>
   </div>
@@ -121,7 +121,7 @@ const PAGE = 60;
 let P55 = [], p55State = "";
 let DATA = {items: [], status: []}, area = "Arte", shown = PAGE, onlyNew = false, withPrice = false, maxPrice = null, incm = false, sec = "";
 // Secções dos Usados (só uma de cada vez): campo do anúncio e título por cima da lista.
-const SECS = {bd: "Banda desenhada", cat: "Catálogos, exposições e livros ilustrados", repro: "Reproduções e edições especiais"};
+const SECS = {bd: "Banda desenhada, livros infantis e contos ilustrados", cat: "Catálogos, exposições e livros ilustrados", repro: "Reproduções e edições especiais"};
 const TIPOS = ["Postal", "Serigrafia", "Litografia", "Gravura", "Pintura", "Desenho", "Escultura", "Cerâmica e azulejo", "Tapeçaria", "Fotografia", "Reprodução ou cartaz", "Livro ou catálogo", "Outros"];
 const $ = id => document.getElementById(id);
 const fold = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();

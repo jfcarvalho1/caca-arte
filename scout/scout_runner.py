@@ -59,6 +59,7 @@ KEEP_FIELDS = ("artist", "title", "price", "price_text", "currency", "url", "ima
 
 import re  # noqa: E402
 from concurrent.futures import ThreadPoolExecutor  # noqa: E402
+from contextlib import contextmanager  # noqa: E402
 
 # Só obras/livros que ainda se podem comprar (pedido do utilizador, 01-12-2026).
 SOLD_TITLE = re.compile(
@@ -199,15 +200,55 @@ def is_repro(it, followed):
 BD_RE = re.compile(r"(?i:bandas?\s+desenhadas?|hist[oó]rias?\s+(?:aos|em)\s+quadr(?:ad)?inhos|hist[oó]rias\s+desenhadas|"
                    r"bandes?\s+dessin[eé]es?|\btebeos?\b|\bhistorietas?\b|novelas?\s+gr[aá]ficas?|graphic\s+novels?|"
                    r"\bcomics\b|\bcomic\s+(?:books?|strips?)\b)|\bB\.?D\b(?!\s*\.?\s*\d)")
-# Obras de BD conhecidas dos artistas seguidos: contam mesmo que o anúncio não diga "banda desenhada".
-BD_WORKS = [("Júlio Resende", "Matulão e Matulinho"),
-            ("Almada Negreiros", "Três Histórias Desenhadas"),
-            ("Amadeo de Souza-Cardoso", "Amadeo Jorge Pinto")]  # biografia em BD, de Jorge Pinto e Eduardo Viana
+# Livros procurados pelo título: BD, livros infantis e contos ilustrados pelos artistas seguidos.
+# (artista, título como aparece no anúncio, o que mais o anúncio tem de dizer)
+#   ""  = o título chega (só existe a edição com esse artista);
+#   "*" = tem de dizer o artista (há edições com outros ilustradores).
+BD_WORKS = [
+    ("Júlio Resende", "Matulão e Matulinho", ""),
+    ("Almada Negreiros", "Três Histórias Desenhadas", ""),
+    ("Amadeo de Souza-Cardoso", "Amadeo", "Jorge Pinto"),  # biografia em BD, de Jorge Pinto e Eduardo Viana
+    # Exemplos dados pelo dono (25-12-2026) e colecção "Olhar um Conto" (Quetzal), catálogo da BNP
+    ("José de Guimarães", "Isto é que foi ser", ""),
+    ("José de Guimarães", "O Circo Maravilhoso da Serpente Vermelha", ""),
+    ("José de Guimarães", "Umas Botas de Sete Léguas", ""),
+    ("José de Guimarães", "Nau Catrineta", "*"),
+    ("José de Guimarães", "O Brincador", "*"),
+    ("Paula Rego", "As Botas do Sargento", ""),
+    ("Júlio Pomar", "A Menina que Roubava Gargalhadas", ""),
+    # Vistos em anúncios reais que indicam o ilustrador
+    ("Noronha da Costa", "A Menina do Mar", "*"),
+    ("Júlio Pomar", "Bichos, Bichinhos e Bicharocos", "*"),
+    ("Júlio Resende", "O Rapaz de Bronze", "*"),
+    ("Júlio Resende", "A Noite de Natal", "*"),
+    ("Júlio Resende", "Aquela Nuvem e Outras", "*"),
+    ("Júlio Resende", "Fidalgo de Pernas Curtas", "*"),
+    ("Júlio Resende", "O Rei Rique", "*"),
+    ("Júlio Resende", "O Grande Feiticeiro Amarelo", ""),
+    ("Júlio Resende", "O Ratinho Malaquias", "*"),
+    ("Júlio Resende", "Primeiro Livro de Poesia", "*"),
+    ("Júlio Resende", "A Estrela", "*"),
+    ("Júlio Resende", "Bloco Operatório", "*"),  # pedido pelo dono; é também título de livros de enfermagem
+    ("Amadeo de Souza-Cardoso", "Histórias em Ponto de Contar", ""),
+    ("Amadeo de Souza-Cardoso", "São Julião Hospitaleiro", "*"),
+    ("Paula Rego", "Nursery Rhymes", "*"),
+    ("Paula Rego", "Peter Pan", "*"),
+    ("Vieira da Silva", "Os Dois Esquimós", "*"),
+    ("Vieira da Silva", "Vieira da Silva Desvenda um Mistério", ""),
+]
+BD_TITLE_SOURCES = ["OLX", "CustoJusto", "Vinted", "Wallapop", "IberLibro / AbeBooks"]
+# Livro para crianças, e não só a palavra "crianças" (há quadros de crianças).
+KIDS_RE = re.compile(r"\binfantil\b|\binfantis\b|infanto|\bjuvenil\b|para (?:as )?criancas|para a infancia|dirigido a criancas|"
+                     r"\bum conto\b|\bconto de\b|contos? ilustrad|plano nacional de leitura|"
+                     r"children s (?:book|story|stories|storybook|literature)|children juveniles")
+# Obras de arte, objectos e filmes com o nome de um desses livros.
+BD_NOT_BOOK = re.compile(r"serigraf|litograf|\bgravura|[aá]gua[- ]?forte|etching|lithograph|\bprint\b|azulejo|faian[cç]a|"
+                         r"exhibition catalog|marlborough|covilhete|caneca|\bprato\b|\bdvd\b|\bpostal|\bpostais|cartaz|\bposter", re.I)
 BD_SOURCES = ["OLX", "CustoJusto", "Vinted", "IberLibro / AbeBooks"]
 BD_NEAR = 150  # distância máxima (caracteres) entre o artista e "banda desenhada" na descrição
 # "Galeria Municipal Artur Bual" é o local de muitas exposições (e do festival de BD da Amadora),
 # não uma participação do artista.
-VENUE = r"(?:galeria|museu|biblioteca|escola|funda[cç][aã]o|casa|pr[eé]mio|rua|avenida|pra[cç]a|centro)\s+(?:municipal\s+|secund[aá]ria\s+|de\s+arte\s+)?"
+VENUE = r"(?:edi[cç][oõ]es|editora|galeria|museu|biblioteca|escola|funda[cç][aã]o|casa|pr[eé]mio|rua|avenida|pra[cç]a|centro)\s+(?:municipal\s+|secund[aá]ria\s+|de\s+arte\s+)?"
 
 
 def _artist_spots(artist, text):
@@ -219,26 +260,56 @@ def _artist_spots(artist, text):
     return [m.start() for m in re.finditer(re.escape(name), flat)]
 
 
-def is_known_bd(artist, text):
-    return any(a == artist and _all_words_in(w, text) for a, w in BD_WORKS)
+def _plain(text):
+    """Sem acentos, maiúsculas nem pontuação, para comparar títulos."""
+    from scout_engine.adapters import fold
+    return " " + " ".join(re.sub(r"[^a-z0-9]+", " ", fold(text)).split()) + " "
+
+
+def _illustrated_by(artist, text):
+    """O texto diz que o artista ilustrou o livro, ou que o conto se inspira na obra dele."""
+    name = _plain(artist).strip()
+    t = _plain(text)
+    return bool(re.search(r"\b(?:ilustra\w*|illustrat\w*|il|desenhos|inspirad[oa]\w*|inspired)(?: \w+){0,6} " + name + r"\b", t)
+                or re.search(r"\b" + name + r"(?: \d+)* (?:ilustrador|illustrator|ilustracoes)\b", t))
+
+
+def known_bd(artist, title, text=None):
+    """Livro da lista BD_WORKS. text=None: o anúncio já veio de uma pesquisa que confirmou o artista."""
+    t = _plain(title)
+    for who, work, need in BD_WORKS:
+        if who != artist or _plain(work) not in t:
+            continue
+        if not need or (need == "*" and (text is None or _artist_spots(artist, title + " " + text))) \
+                or (need != "*" and _plain(need) in _plain(title + " " + (text or ""))):
+            return True
+    return False
 
 
 def is_bd(it, followed, text=None):
-    """Banda desenhada ligada a um artista seguido, em qualquer área de livros ou usados."""
+    """Banda desenhada, livro infantil ou conto ilustrado ligado a um artista seguido
+    (em qualquer área menos Arte). O dono inclui tudo isto em "banda desenhada" (25-12-2026)."""
     artist, title = it.get("artist"), str(it.get("title") or "")
-    if artist not in followed or it.get("area") == "Arte":
+    if artist not in followed or it.get("area") == "Arte" or BD_NOT_BOOK.search(title):
         return False
-    desc = str(it.get("description") or "") if text is None else text
-    if is_known_bd(artist, title):
+    desc = str(it.get("description") or "")
+    if known_bd(artist, title, text):
         return True
+    desc = desc if text is None else text
     full = title + " \n " + desc
     spots = _artist_spots(artist, full)
     if not spots:
         return False
     if BD_RE.search(title):
         return True
-    return any(abs(m.start() - p) <= BD_NEAR for m in BD_RE.finditer(desc)
-               for p in (x - len(title) - 3 for x in spots))
+    if any(abs(m.start() - p) <= BD_NEAR for m in BD_RE.finditer(desc)
+           for p in (x - len(title) - 3 for x in spots)):
+        return True
+    plain = _plain(full)
+    if KIDS_RE.search(plain) and _illustrated_by(artist, full):
+        return True
+    # "Livro infantil ... sobre o pintor"
+    return bool(re.search(r"\blivro (?:\w+ ){0,6}(?:infantil|para criancas|dirigido a criancas)\b", plain) and _artist_spots(artist, title))
 
 
 CAT_RE = re.compile(r"cat[aá]log|exposi[cç]|exhibition|\bexpo\b|cartaz|cartel\b|\bposters?\b|p[oó]ster|affiche|convite|invita[cçt]|"
@@ -269,14 +340,15 @@ def mark_sections(it, followed):
     """Marca o anúncio para as secções "Banda desenhada" (bd) e "Catálogos e exposições" (cat)."""
     if it.get("bd") or is_bd(it, followed):
         it["bd"] = True
-    if is_catalogo(it, followed):
+    if not it.get("bd") and is_catalogo(it, followed):
         it["cat"] = True
     else:
         it.pop("cat", None)
 
 
-def search_open(source, query, limit=200):
-    """Pesquisa numa fonte sem o filtro habitual do nome: quem chama decide o que fica.
+@contextmanager
+def open_search():
+    """Enquanto durar, as fontes não filtram pelo nome do artista: quem chama decide o que fica.
     Cada resultado traz em "_full" a descrição completa (a guardada é cortada)."""
     from scout_engine import adapters as ad
     saved = ad.artist_in, getattr(app, "artist_in", None), ad.make_item
@@ -290,11 +362,35 @@ def search_open(source, query, limit=200):
         ad.artist_in, ad.make_item = (lambda a, t: True), keep_full
         if saved[1] is not None:
             app.artist_in = ad.artist_in
-        return app.search_one(source, query, "Todas", limit, [])
+        yield
     finally:
         ad.artist_in, ad.make_item = saved[0], saved[2]
         if saved[1] is not None:
             app.artist_in = saved[1]
+
+
+def run_plan(plan, deadline):
+    """Faz as pesquisas (artista, texto, fonte): fontes em paralelo, cada fonte uma pesquisa de cada vez.
+    Devolve (artista, texto, fonte, resultados ou None, erro) para cada uma que chegou a correr."""
+    by_source = {}
+    for artist, query, source in plan:
+        by_source.setdefault(source, []).append((artist, query))
+
+    def work(source):
+        out = []
+        for artist, query in by_source[source]:
+            if time.time() > deadline:
+                break
+            try:
+                out.append((artist, query, source, app.search_one(source, query, "Todas", 200, []), None))
+            except Exception as exc:  # noqa: BLE001
+                out.append((artist, query, source, None, exc))
+        return out
+
+    if not by_source:
+        return []
+    with open_search(), ThreadPoolExecutor(len(by_source)) as ex:
+        return [r for rows in ex.map(work, by_source) for r in rows]
 
 
 def detect_artist(text, artists=()):
@@ -539,8 +635,10 @@ def main():
     # Banda desenhada e catálogos: pesquisas próprias para cada artista seguido.
     if not args.so_extra:
         followed = set(app.ARTISTS)
-        bd_plan = [(a, f"{a} banda desenhada", s) for a in app.ARTISTS for s in BD_SOURCES] + \
-                  [(a, w, s) for a, w in BD_WORKS for s in BD_SOURCES]
+        bd_plan = [(a, w if not need else f"{w} {a if need == '*' else need}", s)
+                   for a, w, need in BD_WORKS for s in BD_TITLE_SOURCES] + \
+                  [(a, f"{a} banda desenhada", s) for a in app.ARTISTS for s in BD_SOURCES] + \
+                  [(a, f"{a} {w}", s) for a in app.ARTISTS for w in ("ilustrações", "infantil") for s in ("OLX", "CustoJusto")]
         cat_plan = [(a, f"{a} {w}", s) for a in app.ARTISTS for w in CAT_QUERIES for s in CAT_SOURCES]
         for label, plan, area_of, wanted in (
                 ("Banda desenhada (pesquisa)", bd_plan, lambda s: "Usados" if s in AREAS["Usados"] else "Livros",
@@ -548,13 +646,11 @@ def main():
                 ("Catálogos (pesquisa)", cat_plan, lambda s: "Usados",
                  lambda it, full: bool(_artist_spots(it["artist"], it["title"] + " " + full)) and is_catalogo(it, followed))):
             st = {"area": "Usados", "source": label, "ok": 0, "failed": 0, "results": 0, "errors": []}
-            for artist, query, source in plan:
-                if time.time() - started > args.max_minutos * 60:
-                    st["errors"].append("tempo máximo atingido")
-                    break
-                try:
-                    rows = search_open(source, query)
-                except Exception as exc:  # noqa: BLE001
+            done = run_plan(plan, started + args.max_minutos * 60)
+            if len(done) < len(plan):
+                st["errors"].append(f"tempo máximo atingido: {len(plan) - len(done)} pesquisas por fazer")
+            for artist, query, source, rows, exc in done:
+                if exc is not None:
                     st["failed"] += 1
                     if len(st["errors"]) < 3:
                         st["errors"].append(f"{source}/{query}: {type(exc).__name__}: {str(exc)[:120]}")

@@ -30,6 +30,40 @@ class BandaDesenhada(unittest.TestCase):
         self.assertFalse(r.is_bd(ad("BD Tintin", "Vários / outros"), F))
 
 
+class LivrosInfantis(unittest.TestCase):
+    def test_exemplos_do_dono(self):
+        g = "José de Guimarães"
+        for title, full in (("Isto é que Foi Ser! Álvaro Magalhães", ""),
+                            ("O circo maravilhoso da serpente vermelha", ""),
+                            ("Umas Botas de Sete Léguas", ""),
+                            ("A Nau Catrineta", "Romance popular ilustrado por José de Guimarães")):
+            self.assertTrue(r.is_bd(ad(title, g), F, full), title)
+
+    def test_edicao_de_outro_ilustrador(self):
+        self.assertFalse(r.is_bd(ad("A Menina do Mar", "Noronha da Costa"), F, "Ilustrações de Fernanda Fragateiro"))
+        self.assertTrue(r.is_bd(ad("A Menina do Mar", "Noronha da Costa"), F, "Ilustrações de Luís Noronha da Costa"))
+        self.assertFalse(r.is_bd(ad("A Nau Catrineta", "José de Guimarães"), F, "Livro antigo"))
+
+    def test_bloco_operatorio(self):
+        self.assertTrue(r.is_bd(ad("Julio Resende ‘Bloco Operatorio’", "Júlio Resende"), F, "Junho 2000"))
+        self.assertFalse(r.is_bd(ad("Enfermagem em Bloco Operatório", "Júlio Resende"), F, "Lidel"))
+
+    def test_livro_infantil_ilustrado(self):
+        self.assertTrue(r.is_bd(ad("Um livro qualquer", "Manuel Cargaleiro", "Livro infantil com ilustrações de Manuel Cargaleiro"), F))
+        self.assertTrue(r.is_bd(ad("Amadeo de Souza-Cardoso - livro infantil sobre o pintor", "Amadeo de Souza-Cardoso"), F))
+
+    def test_nao(self):
+        self.assertFalse(r.is_bd(ad("A Selva", "Júlio Pomar", "Ilustrações de Júlio Pomar"), F))
+        self.assertFalse(r.is_bd(ad("As Aventuras de Maria", "Vieira da Silva", "Colecção infanto-juvenil. Edições Vieira da Silva"), F))
+        self.assertFalse(r.is_bd(ad("Paula Rego Nursery Rhymes etching", "Paula Rego"), F))
+        self.assertFalse(r.is_bd(ad("Paula Rego Oratorio", "Paula Rego", "Pinturas de mulheres e crianças"), F))
+
+    def test_nao_repete_nos_catalogos(self):
+        it = ad("As Botas do Sargento, ilustrações de Paula Rego", "Paula Rego")
+        r.mark_sections(it, F)
+        self.assertEqual((it.get("bd"), it.get("cat")), (True, None))
+
+
 class Catalogos(unittest.TestCase):
     def test_sim(self):
         for t, a in (("Catálogo Ode Marítima de José de Guimarães 1995", "José de Guimarães"),
@@ -54,7 +88,9 @@ class Pesquisa(unittest.TestCase):
             self.assertTrue(a.artist_in("qualquer", "coisa"))
             return [a.make_item(query, source, "Álbum", "https://x.pt/1", None, "", "y" * 900)]
         with mock.patch.object(r.app, "search_one", fake):
-            rows = r.search_open("OLX", "Júlio Pomar banda desenhada")
+            done = r.run_plan([("Júlio Pomar", "Júlio Pomar banda desenhada", "OLX")], r.time.time() + 60)
+            self.assertEqual(r.run_plan([("a", "b", "OLX")], 0), [])
+        rows = done[0][3]
         self.assertEqual((len(rows[0]["_full"]), len(rows[0]["description"])), (900, 400))
         self.assertEqual(before, (a.artist_in, a.make_item))
 
