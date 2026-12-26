@@ -120,6 +120,8 @@ class FalsosResultados(unittest.TestCase):
     def test_ilustracoes_de_outro_livro(self):
         full = "Poeta. Em 1950 publicou o livro infantil Bichos, Bichinhos e Bicharocos, com desenhos de Júlio Pomar"
         self.assertFalse(r.is_bd(ad("A Caminhada - Livro de Vivências", "Júlio Pomar"), F, full))
+        self.assertTrue(r.is_bd(ad("Conto de Graça Moura, ilustrações de Paula Rego", "Paula Rego"), F,
+                                "As Botas do Sargento, um conto ilustrado por Paula Rego"))
 
     def test_so_a_capa(self):
         self.assertFalse(r.is_bd(ad("Terra com Sede", "Júlio Pomar"), F, "Um conto. Capa ilustrada por Júlio Pomar"))
