@@ -324,7 +324,9 @@ def is_bd(it, followed, text=None):
     # As duas indicações têm de estar perto uma da outra: em listas de vários livros e em
     # biografias do autor, "infantil" refere-se muitas vezes a outra obra.
     inside = COVER_ONLY.sub(" ", plain)
-    if any(_illustrated_by(artist, inside[max(0, m.start() - KIDS_NEAR):m.end() + KIDS_NEAR]) for m in KIDS_RE.finditer(inside)):
+    # Se o texto cita um livro da lista que não é o do título, é a esse que as ilustrações se referem.
+    other_work = any(who == artist and _plain(work) in plain for who, work, _ in BD_WORKS)
+    if not other_work and any(_illustrated_by(artist, inside[max(0, m.start() - KIDS_NEAR):m.end() + KIDS_NEAR]) for m in KIDS_RE.finditer(inside)):
         return True
     # "Livro infantil ... sobre o pintor"
     return bool(re.search(r"\blivro (?:\w+ ){0,6}(?:infantil|para criancas|dirigido a criancas)\b", plain) and _artist_spots(artist, title))
