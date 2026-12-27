@@ -18,35 +18,44 @@ html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 -apple-s
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 [hidden]{display:none!important}
-header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;border-bottom:1px solid var(--line)}
-header>*,main{max-width:1400px;margin-inline:auto}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 4px) 12px 8px;border-bottom:1px solid var(--line)}
+header>*,main{max-width:1800px;margin-inline:auto}
 .top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 h1{font-size:20px;font-weight:600;margin:0}
 #upd{font-size:12px;color:var(--muted);text-align:right}
-.tabs{display:flex;gap:4px;margin-block:12px 8px;padding:4px;border-radius:12px;background:var(--panel)}
-.tab{flex:1;height:36px;border:0;border-radius:8px;background:none;color:var(--muted);font-weight:500}
+.tabs{display:flex;gap:4px;margin-block:8px;padding:4px;border-radius:12px;background:var(--panel)}
+.tab{flex:1;height:40px;border:0;border-radius:8px;background:none;color:var(--muted);font-weight:500}
 .tab.on{background:var(--raised);color:var(--text)}
 .row{display:flex;gap:8px}
 select,input{flex:1;min-width:0;width:100%;height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:16px}
 .chip,.btn,.more{height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-weight:500;white-space:nowrap}
 .chip.on{border-color:var(--gold);color:var(--gold)}
-.secs{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 12px;padding:0 16px;scrollbar-width:none}
-.secs .chip{flex:none;height:40px;font-size:14px}
+.secs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.secs .chip{flex:1 1 auto;height:44px;padding:0 8px;font-size:14px}
 #panel{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--line)}
 #panel .chip{padding:0 8px;overflow:hidden;text-overflow:ellipsis}
 #panel .quiet{border:0;background:none;color:var(--muted);font-weight:400;font-size:14px}
-main{padding:16px 16px calc(env(safe-area-inset-bottom) + 32px)}
+main{padding:12px 12px calc(env(safe-area-inset-bottom) + 32px)}
 #info{color:var(--muted);font-size:13px;margin-bottom:12px}#info b{color:var(--text);font-weight:500}#info a{color:inherit}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
-@media(min-width:700px){.grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}#panel{grid-template-columns:repeat(4,1fr)}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+@media(min-width:700px){
+.grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
+header{display:grid;grid-template-columns:minmax(300px,2fr) 3fr;gap:12px 16px;padding:calc(env(safe-area-inset-top) + 12px) max(24px,(100vw - 1752px)/2) 12px}
+header>*,header>.tabs{margin:0;width:100%;max-width:none}.top{grid-column:1/-1}.tab{height:36px}
+main{padding:16px 24px calc(env(safe-area-inset-bottom) + 32px)}
+#panel{grid-template-columns:repeat(4,1fr)}
+#panel #tipo,#panel #stateBtn{grid-column:auto!important}
+.secs .chip{flex:none;padding:0 16px}
+}
+@media(hover:hover){.card:hover,.chip:hover,.btn:hover,.more:hover{background:var(--raised)}button,select{cursor:pointer}}
 .card{background:var(--panel);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;color:inherit;text-decoration:none}
-.card img,.noimg{width:100%;aspect-ratio:1/1;object-fit:contain;background:#0f0f10;display:block}
+.card img,.noimg{width:100%;aspect-ratio:1/1;object-fit:contain;display:block}
 .noimg{display:grid;place-items:center;color:var(--muted);font-size:12px}
-.body{padding:12px;display:flex;flex-direction:column;gap:4px;flex:1}
+.body{padding:8px 12px 12px;display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
 .price{font-weight:600;font-size:16px;color:var(--gold);font-variant-numeric:tabular-nums}
 .price s{color:var(--muted);font-weight:400;font-size:12px;margin-left:4px}
-.title{font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.meta{font-size:12px;color:var(--muted);margin-top:auto;padding-top:4px}
+.title{font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.meta{font-size:12px;color:var(--muted);margin-top:auto;padding-top:4px}.meta div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.meta .wrap{white-space:normal}
 .novo{color:var(--new)}
 .more{display:block;margin:24px auto 0}
 .empty{grid-column:1/-1;color:var(--muted);text-align:center;padding:40px 12px}
@@ -97,7 +106,7 @@ table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:ta
   </div>
   <div class="secs usados-only">
     <button class="chip sec" data-sec="bd">Banda desenhada</button>
-    <button class="chip sec" data-sec="cat">Catálogos e exposições</button>
+    <button class="chip sec" data-sec="cat">Catálogos</button>
     <button class="chip sec" data-sec="repro">Reproduções</button>
   </div>
   <div id="info"></div>
@@ -126,8 +135,8 @@ const REPO = "jfcarvalho1/caca-arte";
 const PAGE = 60;
 let lastLoad = 0, P55 = [], p55State = "";
 let DATA = {items: [], status: []}, area = "Arte", shown = PAGE, onlyNew = false, withPrice = false, maxPrice = null, incm = false, sec = "";
-// Secções dos Usados (só uma de cada vez): campo do anúncio e título por cima da lista.
-const SECS = {bd: "Banda desenhada, livros infantis e contos ilustrados", cat: "Catálogos, exposições e livros ilustrados", repro: "Reproduções e edições especiais"};
+// Secções dos Usados (só uma de cada vez): campo do anúncio.
+const SECS = {bd: 1, cat: 1, repro: 1};
 const TIPOS = ["Postal", "Serigrafia", "Litografia", "Gravura", "Pintura", "Desenho", "Escultura", "Cerâmica e azulejo", "Tapeçaria", "Fotografia", "Reprodução ou cartaz", "Livro ou catálogo", "Outros"];
 const $ = id => document.getElementById(id);
 const fold = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -263,8 +272,7 @@ function render() {
   $("filters").textContent = n ? `Filtros (${n})` : "Filtros";
   $("filters").classList.toggle("on", n > 0);
   const newN = rows.filter(isRecent).length;
-  $("info").innerHTML = ($("source").value === "__incm" ? "<b>Imprensa Nacional-Casa da Moeda</b> · " : "") +
-    (area === "Usados" && sec ? `<b>${SECS[sec]}</b> · ` : "") + rows.length + (rows.length === 1 ? " anúncio" : " anúncios") + (newN ? ` · ${newN} ${newN === 1 ? "novo" : "novos"} nos últimos 3 dias` : "") +
+  $("info").innerHTML = ($("source").value === "__incm" ? "<b>Imprensa Nacional-Casa da Moeda</b> · " : "") + rows.length + (rows.length === 1 ? " anúncio" : " anúncios") + (newN ? ` · ${newN} ${newN === 1 ? "novo" : "novos"} em 3 dias` : "") +
     (area === "Arte" && p55State === "bloqueado" ? ' · <a href="https://www.p55.art/" target="_blank" rel="noopener">P55 só no site</a>' : "") +
     (area === "Arte" && !p55State ? " · a ler a P55…" : "");
   $("grid").innerHTML = rows.length ? rows.slice(0, shown).map(card).join("") :
@@ -277,7 +285,9 @@ function card(it) {
   const prev = it.previous_price != null && it.previous_price !== it.price ? `<s>${eur(it.previous_price)}</s>` : "";
   return `<a class="card" href="${esc(it.url)}" target="_blank" rel="noopener">${img}
     <div class="body"><div class="price">${eur(it.price)}${prev}</div><div class="title">${esc(it.title)}</div>
-    <div class="meta">${esc(it.artist)} · ${esc(it.source)}${area === "Usados" && it.tipo && it.tipo !== "Outros" ? " · " + esc(it.tipo) : ""}<br>${isRecent(it) ? '<span class="novo">Novo</span> · ' : ""}${it.published ? "publicado " + fmtDate(it.published) : "visto " + fmtDate(it.first_seen)}${it.location ? " · " + esc(it.location) : ""}${it.source === "eBay" && it.shipping ? `<br><span style="color:${it.shipping.startsWith("⚠") ? "#e0a000" : "inherit"}">${esc(it.shipping)}</span>` : ""}</div></div></a>`;
+    <div class="meta"><div>${esc(it.artist)}</div>
+    <div>${esc(it.source)}${area === "Usados" && it.tipo && it.tipo !== "Outros" ? " · " + esc(it.tipo) : ""}</div>
+    <div>${isRecent(it) ? '<span class="novo">Novo</span> · ' : ""}${it.published ? "publicado " + fmtDate(it.published) : "visto " + fmtDate(it.first_seen)}${it.location ? " · " + esc(it.location) : ""}</div>${it.source === "eBay" && it.shipping ? `<div class="wrap"${it.shipping.startsWith("⚠") ? ' style="color:#e0a000"' : ""}>${esc(it.shipping)}</div>` : ""}</div></div></a>`;
 }
 
 document.querySelectorAll(".tab").forEach(b => b.onclick = () => { area = b.dataset.area; shown = PAGE; $("source").value = ""; render(); scrollTo(0, 0); });
