@@ -8,64 +8,76 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Caça à Arte">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#12161c">
+<meta name="theme-color" content="#141415">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-:root{--bg:#12161c;--panel:#1b222b;--line:#2c3643;--text:#eef1f4;--muted:#9aa5b1;--gold:#f2b441;--new:#3fb27f;--red:#e0645c}
+:root{--bg:#141415;--panel:#1c1c1e;--raised:#27272a;--line:rgba(237,237,237,.1);--text:#ededed;--muted:#a1a1a6;--gold:#f2b441;--new:#4cc38a;--red:#e5686b}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
-header{position:sticky;top:0;z-index:5;background:rgba(18,22,28,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;border-bottom:1px solid var(--line)}
-.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
-h1{font-size:20px;margin:0;letter-spacing:.2px}h1 b{color:var(--gold)}
-#upd{font-size:12px;color:var(--muted);text-align:right}
-.tabs{display:flex;gap:6px;margin:10px 0 8px;overflow-x:auto}
-.tab{flex:1;min-width:80px;padding:9px 6px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-weight:600;font-size:14px}
-.tab.on{background:var(--gold);color:#1a1300;border-color:var(--gold)}
-.row{display:flex;gap:8px;flex-wrap:wrap}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 [hidden]{display:none!important}
-select,input{flex:1;min-width:130px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:15px}
-.chips{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
-.chip{font-size:13px;padding:6px 10px;border-radius:20px;border:1px solid var(--line);background:var(--panel);color:var(--text)}
-.secs{display:flex;gap:5px;margin-top:8px}
-.secs .chip{flex:1 1 auto;padding:8px 4px;white-space:nowrap;font-size:clamp(10px,3.2vw,13.5px)}
-.chip.on{border-color:var(--new);color:var(--new)}
-main{padding:10px 12px calc(env(safe-area-inset-bottom) + 30px);max-width:1400px;margin:0 auto}
-#info{color:var(--muted);font-size:13px;margin:4px 2px 10px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:10px}
-@media(min-width:700px){.grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;color:inherit;text-decoration:none;position:relative}
-.card img,.noimg{width:100%;aspect-ratio:1/1;object-fit:cover;background:#0c0f13;display:block}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;border-bottom:1px solid var(--line)}
+header>*,main{max-width:1400px;margin-inline:auto}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+h1{font-size:20px;font-weight:600;margin:0}
+#upd{font-size:12px;color:var(--muted);text-align:right}
+.tabs{display:flex;gap:4px;margin-block:12px 8px;padding:4px;border-radius:12px;background:var(--panel)}
+.tab{flex:1;height:36px;border:0;border-radius:8px;background:none;color:var(--muted);font-weight:500}
+.tab.on{background:var(--raised);color:var(--text)}
+.row{display:flex;gap:8px}
+select,input{flex:1;min-width:0;width:100%;height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:16px}
+.chip,.btn,.more{height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-weight:500;white-space:nowrap}
+.chip.on{border-color:var(--gold);color:var(--gold)}
+.secs{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 12px;padding:0 16px;scrollbar-width:none}
+.secs .chip{flex:none;height:40px;font-size:14px}
+#panel{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+#panel .chip{padding:0 8px;overflow:hidden;text-overflow:ellipsis}
+#panel .quiet{border:0;background:none;color:var(--muted);font-weight:400;font-size:14px}
+main{padding:16px 16px calc(env(safe-area-inset-bottom) + 32px)}
+#info{color:var(--muted);font-size:13px;margin-bottom:12px}#info b{color:var(--text);font-weight:500}#info a{color:inherit}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+@media(min-width:700px){.grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}#panel{grid-template-columns:repeat(4,1fr)}}
+.card{background:var(--panel);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;color:inherit;text-decoration:none}
+.card img,.noimg{width:100%;aspect-ratio:1/1;object-fit:contain;background:#0f0f10;display:block}
 .noimg{display:grid;place-items:center;color:var(--muted);font-size:12px}
-.body{padding:8px 9px 10px;display:flex;flex-direction:column;gap:3px;flex:1}
-.price{font-weight:700;font-size:16px;color:var(--gold)}
+.body{padding:12px;display:flex;flex-direction:column;gap:4px;flex:1}
+.price{font-weight:600;font-size:16px;color:var(--gold);font-variant-numeric:tabular-nums}
 .price s{color:var(--muted);font-weight:400;font-size:12px;margin-left:4px}
-.title{font-size:13.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.meta{font-size:11.5px;color:var(--muted);margin-top:auto}
-.badge{position:absolute;top:8px;left:8px;background:var(--new);color:#03140c;font-size:11px;font-weight:700;padding:3px 7px;border-radius:6px}
-.more{display:block;margin:16px auto;padding:12px 22px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:15px}
-.btn{padding:9px 12px;border-radius:10px;border:1px solid var(--gold);background:transparent;color:var(--gold);font-weight:600;font-size:14px;white-space:nowrap}
-.empty{color:var(--muted);text-align:center;padding:40px 10px}
-dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;max-width:520px;width:92%}
+.title{font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.meta{font-size:12px;color:var(--muted);margin-top:auto;padding-top:4px}
+.novo{color:var(--new)}
+.more{display:block;margin:24px auto 0}
+.empty{grid-column:1/-1;color:var(--muted);text-align:center;padding:40px 12px}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;max-width:520px;width:92%;padding:20px}
 dialog::backdrop{background:rgba(0,0,0,.6)}
-dialog h2{margin:0 0 8px;font-size:18px}
-dialog p,dialog li{color:var(--muted);font-size:14px}
-table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{padding:4px 3px;border-bottom:1px solid var(--line);text-align:left}
+dialog h2{margin:0 0 8px;font-size:18px;font-weight:600}
+dialog p{color:var(--muted);font-size:14px}
+dialog .row{margin-top:16px;justify-content:flex-end}
+#goArtist{background:var(--gold);border-color:var(--gold);color:#1a1300}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;font-weight:400}th{color:var(--muted)}
 .ok{color:var(--new)}.bad{color:var(--red)}
 </style>
 </head>
 <body>
 <header>
   <div class="top">
-    <h1>Caça à <b>Arte</b></h1>
+    <h1>Caça à Arte</h1>
     <div id="upd">a carregar…</div>
   </div>
-  <div class="tabs" role="tablist">
-    <button class="tab on" data-area="Arte">Arte</button>
+  <div class="tabs">
+    <button class="tab" data-area="Arte">Arte</button>
     <button class="tab" data-area="Livros">Livros</button>
     <button class="tab" data-area="Usados">Usados</button>
   </div>
   <div class="row">
+    <input id="q" type="search" placeholder="Título, técnica, fonte" aria-label="Procurar nos anúncios">
+    <button class="chip" id="filters" aria-expanded="false" aria-controls="panel">Filtros</button>
+  </div>
+</header>
+<main>
+  <div id="panel" hidden>
     <select id="artist" aria-label="Artista"><option value="">Todos os artistas</option></select>
     <select id="sort" aria-label="Ordenar">
       <option value="new">Mais recentes</option>
@@ -74,28 +86,20 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{padding:4px 3px
       <option value="pd">Preço: mais caro</option>
       <option value="src">Fonte (A-Z)</option>
     </select>
-  </div>
-  <div class="row" style="margin-top:8px">
-    <input id="q" type="search" placeholder="Filtrar: título, técnica, fonte…" aria-label="Filtrar">
     <select id="source" aria-label="Fonte"><option value="">Todas as fontes</option></select>
-  </div>
-  <div class="secs usados-only">
-    <button class="chip sec" data-sec="bd" title="Banda desenhada, livros infantis e contos ilustrados pelos teus artistas ou sobre eles">Banda desenhada</button>
-    <button class="chip sec" data-sec="cat" title="Catálogos, cartazes, convites, revistas e livros ilustrados pelos teus artistas">Catálogos e exposições</button>
-    <button class="chip sec" data-sec="repro" title="Conjuntos, pastas, portfólios e reproduções e edições especiais dos teus artistas e da Imprensa Nacional">Reproduções</button>
-  </div>
-  <div class="row usados-only" style="margin-top:8px">
-    <select id="tipo" aria-label="Tipo"><option value="">Todos os tipos</option></select>
-  </div>
-  <div class="chips">
+    <input id="maxPrice" type="number" inputmode="decimal" min="0" placeholder="Preço máximo €" aria-label="Preço máximo em euros">
     <button class="chip" id="onlyNew">Só novidades</button>
     <button class="chip" id="withPrice">Só com preço</button>
-    <button class="chip" id="maxPriceBtn">Preço máximo</button>
-    <button class="chip" id="newArtist">+ Pesquisar outro artista</button>
-    <button class="chip" id="stateBtn">Estado das fontes</button>
+    <select id="tipo" class="usados-only" style="grid-column:1/-1" aria-label="Tipo"><option value="">Todos os tipos</option></select>
+    <button class="chip" id="newArtist">Outro artista</button>
+    <button class="chip" id="clear">Limpar filtros</button>
+    <button class="chip quiet" id="stateBtn" style="grid-column:1/-1">Estado das fontes</button>
   </div>
-</header>
-<main>
+  <div class="secs usados-only">
+    <button class="chip sec" data-sec="bd">Banda desenhada</button>
+    <button class="chip sec" data-sec="cat">Catálogos e exposições</button>
+    <button class="chip sec" data-sec="repro">Reproduções</button>
+  </div>
   <div id="info"></div>
   <div class="grid" id="grid"></div>
   <button class="more" id="more" hidden>Mostrar mais</button>
@@ -103,9 +107,9 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{padding:4px 3px
 
 <dialog id="dlgArtist">
   <h2>Pesquisar outro artista</h2>
-  <p>A pesquisa corre nos servidores gratuitos do GitHub e demora 2 a 5 minutos. O GitHub abre-se com o pedido já escrito: basta carregar em <b>Create / Submit new issue</b>. Depois volte aqui e actualize.</p>
+  <p>A pesquisa corre nos servidores gratuitos do GitHub e demora 2 a 5 minutos. O GitHub abre-se com o pedido já escrito: basta carregar em <b>Create / Submit new issue</b>. Depois volta aqui e puxa a página para baixo.</p>
   <input id="newName" placeholder="Nome do artista" autocomplete="off">
-  <div class="row" style="margin-top:12px;justify-content:flex-end">
+  <div class="row">
     <button class="btn" onclick="dlgArtist.close()">Cancelar</button>
     <button class="btn" id="goArtist">Pesquisar</button>
   </div>
@@ -114,13 +118,13 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{padding:4px 3px
   <h2>Estado das fontes</h2>
   <p id="stateInfo"></p>
   <table id="stateTable"></table>
-  <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" onclick="dlgState.close()">Fechar</button></div>
+  <div class="row"><button class="btn" onclick="dlgState.close()">Fechar</button></div>
 </dialog>
 
 <script>
 const REPO = "jfcarvalho1/caca-arte";
 const PAGE = 60;
-let P55 = [], p55State = "";
+let lastLoad = 0, P55 = [], p55State = "";
 let DATA = {items: [], status: []}, area = "Arte", shown = PAGE, onlyNew = false, withPrice = false, maxPrice = null, incm = false, sec = "";
 // Secções dos Usados (só uma de cada vez): campo do anúncio e título por cima da lista.
 const SECS = {bd: "Banda desenhada, livros infantis e contos ilustrados", cat: "Catálogos, exposições e livros ilustrados", repro: "Reproduções e edições especiais"};
@@ -133,20 +137,27 @@ const eur = v => v == null ? "Preço sob consulta" : v.toLocaleString("pt-PT", {
 function save() { try { localStorage.setItem("caf", JSON.stringify({area, artist:$("artist").value, sort:$("sort").value, onlyNew, withPrice, maxPrice, source:$("source").value, tipo:$("tipo").value, incm, sec})); } catch(e) {} }
 function restore() { try { const s = JSON.parse(localStorage.getItem("caf") || "{}"); if (s.area) area = s.area; onlyNew = !!s.onlyNew; withPrice = !!s.withPrice; maxPrice = s.maxPrice ?? null; incm = !!s.incm; sec = SECS[s.sec] ? s.sec : (s.repro ? "repro" : ""); return s; } catch(e) { return {}; } }
 
+// Os dados têm mais de 4 MB: não cabem no localStorage do iPhone, por isso ficam na Cache API.
+const DATA_CACHE = "caca-arte-dados", DATA_KEY = "data/resultados.json";
 async function load(force) {
+  if (!force && Date.now() - lastLoad < 600000) return;  // voltar à app não descarrega tudo outra vez
+  let offline = false;
   $("upd").textContent = "a actualizar…";
   try {
     const r = await fetch("data/resultados.json?t=" + (force ? Date.now() : Math.floor(Date.now() / 300000)), {cache: "no-store"});
     if (!r.ok) throw new Error("HTTP " + r.status);
+    const copy = r.clone();
     DATA = await r.json();
-    try { localStorage.setItem("cadata", JSON.stringify(DATA)); } catch(e) {}
+    lastLoad = Date.now();
+    try { localStorage.removeItem("cadata"); await (await caches.open(DATA_CACHE)).put(DATA_KEY, copy); } catch(e) {}
   } catch (e) {
-    try { DATA = JSON.parse(localStorage.getItem("cadata")) || DATA; } catch(_) {}
-    $("upd").textContent = "sem ligação (dados guardados)";
+    offline = true;
+    try { const c = await caches.match(DATA_KEY, {cacheName: DATA_CACHE}); if (c && !DATA.items.length) DATA = await c.json(); } catch(_) {}
+    $("upd").textContent = "sem ligação";
   }
   if (DATA.updated) {
     const d = new Date(DATA.updated);
-    $("upd").innerHTML = "Actualizado<br>" + d.toLocaleString("pt-PT", {day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit"});
+    $("upd").textContent = (offline ? "Sem ligação · dados de " : "") + d.toLocaleString("pt-PT", {day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit"});
   }
   const a = $("artist"), cur = a.value || restore().artist || "";
   a.innerHTML = '<option value="">Todos os artistas</option>' + (DATA.artists || []).map(n => `<option>${esc(n)}</option>`).join("");
@@ -225,7 +236,7 @@ function filtered() {
   if (art) rows = rows.filter(it => it.artist === art);
   if (sel.value === INCM) rows = rows.filter(it => it.incm);
   else if (sel.value) rows = rows.filter(it => it.source === sel.value);
-  if (q) rows = rows.filter(it => fold(it.title + " " + it.description + " " + it.source + " " + it.artist).includes(q));
+  if (q) rows = rows.filter(it => (it._txt ??= fold(it.title + " " + it.description + " " + it.source + " " + it.artist)).includes(q));
   if (onlyNew) rows = rows.filter(it => it.first_seen === lastRun || isRecent(it));
   if (withPrice) rows = rows.filter(it => it.price != null);
   if (maxPrice) rows = rows.filter(it => it.price != null && it.price <= maxPrice);
@@ -247,13 +258,14 @@ function render() {
   document.querySelectorAll(".usados-only").forEach(e => e.hidden = area !== "Usados");
   document.querySelectorAll(".sec").forEach(b => b.classList.toggle("on", b.dataset.sec === sec));
   $("withPrice").classList.toggle("on", withPrice);
-  $("maxPriceBtn").classList.toggle("on", !!maxPrice);
-  $("maxPriceBtn").textContent = maxPrice ? "Até " + eur(maxPrice) : "Preço máximo";
   const rows = filtered();
+  const n = ["artist", "source"].concat(area === "Usados" ? "tipo" : []).filter(id => $(id).value).length + onlyNew + withPrice + !!maxPrice;
+  $("filters").textContent = n ? `Filtros (${n})` : "Filtros";
+  $("filters").classList.toggle("on", n > 0);
   const newN = rows.filter(isRecent).length;
   $("info").innerHTML = ($("source").value === "__incm" ? "<b>Imprensa Nacional-Casa da Moeda</b> · " : "") +
-    (area === "Usados" && sec ? `<b>${SECS[sec]}</b> · ` : "") + rows.length + " anúncios" + (newN ? ` · ${newN} novos nos últimos 3 dias` : "") +
-    (area === "Arte" && p55State === "bloqueado" ? ' · <a style="color:var(--gold)" href="https://www.p55.art/" target="_blank" rel="noopener">P55 só no site ↗</a>' : "") +
+    (area === "Usados" && sec ? `<b>${SECS[sec]}</b> · ` : "") + rows.length + (rows.length === 1 ? " anúncio" : " anúncios") + (newN ? ` · ${newN} ${newN === 1 ? "novo" : "novos"} nos últimos 3 dias` : "") +
+    (area === "Arte" && p55State === "bloqueado" ? ' · <a href="https://www.p55.art/" target="_blank" rel="noopener">P55 só no site</a>' : "") +
     (area === "Arte" && !p55State ? " · a ler a P55…" : "");
   $("grid").innerHTML = rows.length ? rows.slice(0, shown).map(card).join("") :
     `<div class="empty">Sem anúncios com estes filtros.${DATA.items.length ? "" : "<br><br>A primeira pesquisa automática ainda não correu."}</div>`;
@@ -263,9 +275,9 @@ function render() {
 function card(it) {
   const img = it.image ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(it.image)}" alt="" onerror="this.outerHTML='<div class=noimg>sem imagem</div>'">` : `<div class="noimg">sem imagem</div>`;
   const prev = it.previous_price != null && it.previous_price !== it.price ? `<s>${eur(it.previous_price)}</s>` : "";
-  return `<a class="card" href="${esc(it.url)}" target="_blank" rel="noopener">${isRecent(it) ? '<span class="badge">NOVO</span>' : ""}${img}
+  return `<a class="card" href="${esc(it.url)}" target="_blank" rel="noopener">${img}
     <div class="body"><div class="price">${eur(it.price)}${prev}</div><div class="title">${esc(it.title)}</div>
-    <div class="meta">${esc(it.artist)} · ${esc(it.source)}${area === "Usados" && it.tipo && it.tipo !== "Outros" ? " · " + esc(it.tipo) : ""}<br>${it.published ? "publicado " + fmtDate(it.published) : "visto " + fmtDate(it.first_seen)}${it.location ? " · " + esc(it.location) : ""}${it.source === "eBay" && it.shipping ? `<br><span style="color:${it.shipping.startsWith("⚠") ? "#e0a000" : "inherit"}">${esc(it.shipping)}</span>` : ""}</div></div></a>`;
+    <div class="meta">${esc(it.artist)} · ${esc(it.source)}${area === "Usados" && it.tipo && it.tipo !== "Outros" ? " · " + esc(it.tipo) : ""}<br>${isRecent(it) ? '<span class="novo">Novo</span> · ' : ""}${it.published ? "publicado " + fmtDate(it.published) : "visto " + fmtDate(it.first_seen)}${it.location ? " · " + esc(it.location) : ""}${it.source === "eBay" && it.shipping ? `<br><span style="color:${it.shipping.startsWith("⚠") ? "#e0a000" : "inherit"}">${esc(it.shipping)}</span>` : ""}</div></div></a>`;
 }
 
 document.querySelectorAll(".tab").forEach(b => b.onclick = () => { area = b.dataset.area; shown = PAGE; $("source").value = ""; render(); scrollTo(0, 0); });
@@ -275,12 +287,9 @@ $("q").oninput = () => { shown = PAGE; render(); };
 $("more").onclick = () => { shown += PAGE; render(); };
 $("onlyNew").onclick = () => { onlyNew = !onlyNew; shown = PAGE; render(); };
 $("withPrice").onclick = () => { withPrice = !withPrice; shown = PAGE; render(); };
-$("maxPriceBtn").onclick = () => {
-  const v = prompt("Preço máximo em euros (vazio para retirar):", maxPrice || "");
-  if (v === null) return;
-  const n = parseFloat(String(v).replace(",", "."));
-  maxPrice = n > 0 ? n : null; shown = PAGE; render();
-};
+$("maxPrice").oninput = () => { const n = $("maxPrice").valueAsNumber; maxPrice = n > 0 ? n : null; shown = PAGE; render(); };
+$("filters").onclick = () => { const p = $("panel"); p.hidden = scrollY < 10 && !p.hidden; $("filters").setAttribute("aria-expanded", !p.hidden); scrollTo(0, 0); };
+$("clear").onclick = () => { ["artist", "source", "tipo", "q", "maxPrice"].forEach(id => $(id).value = ""); onlyNew = withPrice = false; maxPrice = null; shown = PAGE; render(); };
 $("newArtist").onclick = () => { $("newName").value = ""; $("dlgArtist").showModal(); };
 $("goArtist").onclick = () => {
   const name = $("newName").value.trim();
@@ -303,6 +312,7 @@ addEventListener("touchend", e => { if (y0 !== null && e.changedTouches[0].clien
 
 const saved = restore();
 if (saved.sort) $("sort").value = saved.sort;
+if (maxPrice) $("maxPrice").value = maxPrice;
 load(false);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
