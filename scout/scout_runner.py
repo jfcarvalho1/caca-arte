@@ -356,8 +356,233 @@ def is_catalogo(it, followed):
                           fold(text).replace("-", " ")))
 
 
+# --------------------------------------------------------------------------
+# Secção "Autografados" (0.4.40): livros de arte e de artista, pósteres e reproduções
+# assinados pelos artistas seguidos, e livros assinados por escritores portugueses.
+# --------------------------------------------------------------------------
+# Os escritores só existem nesta secção: os anúncios deles têm a área "Autografados"
+# e não aparecem nas listas gerais. Para juntar um escritor, basta pô-lo aqui.
+WRITERS = [
+    "José Saramago", "Sophia de Mello Breyner", "Miguel Torga", "Eugénio de Andrade", "Herberto Helder",
+    "António Lobo Antunes", "Agustina Bessa-Luís", "Vergílio Ferreira", "José Cardoso Pires", "Natália Correia",
+    "Jorge de Sena", "Lídia Jorge", "Aquilino Ribeiro", "Ferreira de Castro", "José Régio", "Alves Redol",
+    "Fernando Namora", "Manuel da Fonseca", "David Mourão-Ferreira", "Alexandre O'Neill", "Ary dos Santos",
+    "Ruy Belo", "António Ramos Rosa", "Manuel Alegre", "Maria Teresa Horta", "Maria Velho da Costa",
+    "Maria Judite de Carvalho", "Urbano Tavares Rodrigues", "Luiz Pacheco", "António Gedeão", "Nuno Júdice",
+    "Mário de Carvalho", "Teolinda Gersão", "Gonçalo M. Tavares", "Valter Hugo Mãe", "José Luís Peixoto",
+]
+AUT_AREA = "Autografados"
+AUT_AUTHORS = {"Mário Cesariny", "José-Augusto França", "Cruzeiro Seixas", "Almada Negreiros"}  # artistas que também escrevem
+AUT_WOMEN = {"Sophia de Mello Breyner", "Agustina Bessa-Luís", "Natália Correia", "Lídia Jorge", "Maria Teresa Horta",
+             "Maria Velho da Costa", "Maria Judite de Carvalho", "Teolinda Gersão", "Paula Rego", "Vieira da Silva",
+             "Sofia Areal", "Luzia Lage", "Kiki Lima", "Cristina Troufa"}
+# Tudo o que fala de assinaturas sem ser um autógrafo (texto já sem acentos nem pontuação).
+AUT_NOT = re.compile(
+    r"\bverso de autografia\b|\bautografia e outros\b|\bautografias?\b|"
+    r"\bassinaturas? (?:\w+ )?(?:de )?(?:posse|propriedade|propietario|anterior|antig[ao]|do anterior|do antigo)\b|"
+    r"\b(?:sem|nao tem|nem) (?:\w+ ){0,3}(?:assinad[oa]s?|assinaturas?|autografad[oa]s?|autografos?|dedicatorias?|rubricad[oa]s?)\b|"
+    r"\bnao (?:esta |e |se encontra )?(?:assinad[oa]|autografad[oa])\b|\bunsigned\b|\bnot signed\b|\bsin firmar\b|"
+    r"\b(?:assinad[oa]s?|assinatura|signed|firmad[oa]) (?:\w+ ){0,2}?(?:por impressao|impress[ao]|na chapa|na pedra|na matriz|in (?:the )?plate|en plancha)\b|"
+    r"\bfac ?simil\w*(?: \w+){0,4} (?:autografo|assinatura|assinado|manuscrito)\w*|"
+    r"\b(?:autografo|assinatura|dedicatoria) (?:em )?(?:fac ?simil\w*|impress[ao])\b|"
+    r"\b(?:tem|com) (?:uma )?dedicatoria (?:particular|pessoal|de oferta|de posse|de anterior|do anterior|entre)\b|"
+    r"\bdedicatoria (?:particular|de oferta|de posse|de familia|nao do autor|que nao e do autor)\b|"
+    r"\b(?:contrato|acordo|tratado|artigos?|textos?|prefacio) assinad[oa]s?\b|\bcartas? autografas?\b(?= de outr)")
+_ROLE = r"(?:autor|autora|artista|pintor|pintora|poeta|escritor|escritora|mestre|author|artist)"
+# Diz que foi autografado. "Dedicatória" ou "assinado" sozinhos podem ser de quem ofereceu o livro.
+AUT_YES = re.compile(
+    r"\bautografad[oa]s?\b|\bautographed\b|\bsigned\b|\bautografo (?:d[oa] )?(?:propri[oa] )?" + _ROLE + r"\b|"
+    r"\bdedicatorias? (?:\w+ ){0,3}?(?:autografa|d[oa] (?:propri[oa] )?" + _ROLE + r")\b|"
+    r"\b(?:assinad[oa]s?|rubricad[oa]s?|firmad[oa]s?) (?:\w+ ){0,5}?(?:pel[oa]|d[oa]|por el|por la|by the) (?:mao d[oa] )?(?:propri[oa] )?" + _ROLE + r"\b|"
+    r"\b(?:assinad[oa]s?|firmad[oa]s?) (?:e \w+ )?a mao\b|"
+    r"\binscribed (?:and signed|by the (?:author|artist))\b|\bassinatura (?:autografa|d[oa] " + _ROLE + r")\b|"
+    r"\b(?:numerad[oa]s?|limitada|numbered) (?:e )?(?:assinad[oa]s?|signed)\b|\bassinad[oa]s? e numerad[oa]s?\b")
+AUT_WORD = r"(?:autografad[oa]s?|autografo|assinad[oa]s?|signed|firmad[oa]s?|rubricad[oa]s?|dedicatoria|assinatura)"
+# Pormenores que tornam a indicação verificável; "autografado" sem mais nada fica à parte.
+AUT_DETAIL = [
+    ("dedicatória manuscrita", re.compile(r"\bdedicatorias?\b|\bdedicad[oa] e (?:autografad|assinad)[oa]|\binscribed\b|\bsigned and dedicated\b")),
+    ("assinado à mão", re.compile(r"\b(?:assinad|autografad)[oa]s? (?:\w+ ){0,3}?a (?:mao|lapis|caneta|tinta)\b|\bpel[oa] (?:propri[oa] )?(?:mao|punho)\b|\bhand ?signed\b")),
+    ("edição numerada e assinada", re.compile(r"\bnumerad[oa]s?\b|\bnumbered\b|\blimited edition\b|\bedicao limitada\b|\btiragem\b|\bexemplar n\b|\blettered copies\b")),
+]
+AUT_HAND = re.compile(r"\ba mao\b|\ba lapis\b|\ba caneta\b|\bpunho\b|\bmao d[oa]\b|\bautografad[oa]\b|\bdedicatoria\b|\bhand ?signed\b|\bautographed\b")
+# Ano da morte: um livro editado depois não pode ter sido assinado pelo autor.
+DIED = {
+    "Cruzeiro Seixas": 2020, "Noronha da Costa": 2020, "Manuel Cargaleiro": 2024, "Paula Rego": 2022, "Nadir Afonso": 2013,
+    "Júlio Pomar": 2018, "Júlio Resende": 2011, "João Cutileiro": 2021, "Mário Cesariny": 2006, "Artur Bual": 1999,
+    "Amadeo de Souza-Cardoso": 1918, "Almada Negreiros": 1970, "Vieira da Silva": 1992, "José-Augusto França": 2021,
+    "José Saramago": 2010, "Sophia de Mello Breyner": 2004, "Miguel Torga": 1995, "Eugénio de Andrade": 2005,
+    "Herberto Helder": 2015, "Agustina Bessa-Luís": 2019, "Vergílio Ferreira": 1996, "José Cardoso Pires": 1998,
+    "Natália Correia": 1993, "Jorge de Sena": 1978, "Aquilino Ribeiro": 1963, "Ferreira de Castro": 1974, "José Régio": 1969,
+    "Alves Redol": 1969, "Fernando Namora": 1989, "Manuel da Fonseca": 1993, "David Mourão-Ferreira": 1996,
+    "Alexandre O'Neill": 1986, "Ary dos Santos": 1984, "Ruy Belo": 1978, "António Ramos Rosa": 2013,
+    "Maria Velho da Costa": 2020, "Maria Judite de Carvalho": 1998, "Urbano Tavares Rodrigues": 2013, "Luiz Pacheco": 2008,
+    "António Gedeão": 1997, "Nuno Júdice": 2024,
+}
+# Apelidos que chegam para identificar a pessoa no título.
+AUT_ALIAS = {"Manuel Cargaleiro": "Cargaleiro", "José Saramago": "Saramago", "Mário Cesariny": "Cesariny",
+             "Amadeo de Souza-Cardoso": "Amadeo Souza Cardoso"}
+# Outras pessoas com o mesmo apelido: nomes próprios que podem vir antes do nome procurado.
+AUT_GIVEN = {"Vieira da Silva": {"helena", "elena"}, "Noronha da Costa": {"luis"}, "Almada Negreiros": {"jose"}}
+AUT_BOOK = re.compile(r"\blivros?\b|\bbooks?\b|\blibros?\b|\bcatalog\w*|\bmonografia|\bedicao\b|\bedition\b|\bed\b|\bpaginas\b|\bpp\b|"
+                      r"\bpags?\b|\beditora\b|\bexemplar\b|\bhardback\b|\bhardcover\b|\bpaperback\b|\brevista\b|\bpoemas?\b|\bpoesia\b|\balbum\b")
+AUT_STRONG = re.compile(r"\blivros?\b|\bcatalogos?\b|\bcartaz(?:es)?\b|\bposters?\b|\bexemplar\b|\bbooks?\b")
+AUT_PRINT = re.compile(r"\bposters?\b|\bcartaz(?:es)?\b|\bcartel\b|\baffiche\b|\breproduc\w+|\boffset\b|\bgiclee\b|\bfac ?simile\b|\bestampas?\b|\bpostal\b|\bpostais\b")
+# Obras originais e objectos: não são livros, pósteres nem reproduções.
+AUT_ART = re.compile(r"\bserigraf\w*|\blitograf\w*|\blitogravura|\blithograph\w*|\bgravuras?\b|\bagua forte|\bponta seca|\betching\b|\bscreen ?print|"
+                     r"\bpinturas?\b|\bquadros?\b|\boleo\b|\bacrilico\b|\baguarela\b|\btecnica mista|\bguache|\bdesenhos? origina\w+|\bpastel\b|"
+                     r"\bescultura|\bazulejos?\b|\bceramica|\bprato\b|\bjarras?\b|\btapecaria|\bheliogra\w+")
+AUT_OBJECT = re.compile(r"\bfutbol\b|\bfutebol\b|\bfootball\b|\bcamisola|\bcamiseta|\bjersey\b|\bbalon\b|\bbola\b|\bmoedas?\b|\bmedalha|\bselos?\b|"
+                        r"\bcromos?\b|\btrading card|\bvinil\b|\blp\b|\bcd\b|\bdvd\b|\bcaneca\b|\borlando pride\b")
+_AUT_PUB = {"assirio", "dom", "editorial", "edicao", "edicoes", "editora", "livro", "livros", "circulo", "porto", "relogio", "autor", "autora",
+            "primeira", "raro", "muito", "bom", "como", "novo", "com", "capa", "lisboa", "coimbra", "imprensa", "titulo", "bertrand", "caminho"}
+AUT_QUERIES = {"OLX": ("autografado", "dedicatória autor", "assinado"), "CustoJusto": ("autografado", "dedicatória"),
+               "Vinted": ("autografado",), "IberLibro / AbeBooks": ("autografado", "dedicatória", "signed")}
+# Pósteres e reproduções: só faz sentido procurar nos artistas.
+AUT_ARTIST_QUERIES = {"OLX": ("cartaz assinado", "poster assinado", "catálogo assinado"), "CustoJusto": ("cartaz assinado",)}
+# Livrarias: procura-se o nome e fica só o que a ficha completa diz estar autografado.
+AUT_SHOPS = ["Eu Ando A Ler", "In-Libris", "Livraria Castro e Silva", "Livraria do Bairro", "Livraria Candelabro",
+             "Manuseado", "Livraria Ultramarina", "Esconderijo dos Livros", "Ecolivros", "Livraria Olisipo"]
+
+
+def _name_spots(name, plain):
+    """Posições do nome no texto simplificado, também na ordem dos catálogos ("SARAMAGO, José")."""
+    w = _plain(name).split()
+    forms = {" ".join(w[i:] + w[:i]) for i in range(len(w))}
+    return [(m.start(), m.end()) for f in forms for m in re.finditer(r"\b" + re.escape(f) + r"\b", plain)]
+
+
+def _other_signer(name, text):
+    """O texto diz que quem assinou foi outra pessoa."""
+    last = _plain(name).split()[-1]
+    cap = r"[A-ZÀ-Ý][\wÀ-ÿ'’.-]*"
+    signer = re.compile(r"(?i:\b(?:autografad[oa]s?|assinad[oa]s?|rubricad[oa]s?|dedicat[oó]rias?(?: aut[oó]grafas?| manuscritas?| assinadas?)*|signed|inscribed)"
+                        r"(?:\s+e\s+(?:numerad|datad|dedicad|assinad)[oa]s?)?)\s+"
+                        r"(?P<by>(?i:por|pel[oa]|d[eoa]|by)\s+)?(?P<role>(?i:" + _ROLE + r"|editor[a]?|ilustradora?)\s+)?"
+                        r"(?P<who>" + cap + r"(?:\s+(?:(?:d[aeo]s?|e)\s+)?" + cap + r")*)")
+    others = own = False
+    for m in signer.finditer(text):
+        words = _plain(m.group("who")).split()
+        if last in words:  # "Mécia de Sena" não é Jorge de Sena
+            before = [w for w in words[:words.index(last)] if w not in ("de", "da", "do", "dos")]
+            if before and before[-1] not in _plain(name).split():
+                others = True
+            else:
+                own = True
+        elif set(words) & _AUT_PUB or (not m.group("by") and (len(words) < 2 or re.match(r"(?i)signed|inscribed", m.group(0)))) \
+                or (m.group("by") and len(words) < 2 and not m.group("role")):
+            continue
+        else:
+            others = True
+    return others and not own
+
+
+def _namesake(name, text):
+    """Outra pessoa com o mesmo apelido ("Marta Vieira da Silva", "Marcus de Noronha da Costa")."""
+    ok = AUT_GIVEN.get(name)
+    if ok is None:
+        return False
+    before = re.findall(r"([A-ZÀ-Ý][a-zà-ÿ]+)\s+(?:d[ae]\s+)?" + r"\s+".join(map(re.escape, name.split())) + r"\b", text)
+    skip = ok | {"livro", "catalogo", "cartaz", "poster", "artista", "artist", "pintora", "pintor", "sobre", "exposicao", "de", "da", "desenhos", "ilustracoes"}
+    return any(_plain(w).strip() not in skip for w in before) or bool(re.search(r"\bmarcus\b|\bmaria jose de almada\b|\bmarta\b", _plain(text)))
+
+
+def _too_late(name, title, desc):
+    """Livro editado depois da morte de quem o teria assinado."""
+    died = DIED.get(name)
+    if not died:
+        return False
+    def years(t):
+        t = re.sub(r"\(?\b1[89]\d\d\s*[-–/]\s*(?:19|20)\d\d\b\)?", " ", t)  # datas de nascimento e morte
+        return [int(y) for y in re.findall(r"(?<![\d.,])(1[89]\d\d|20[0-3]\d)(?![\d.,]*\d)", t)]
+    ys = years(title) or years(desc)
+    return bool(ys) and min(ys) > died
+
+
+def aut_info(it, followed, text=None):
+    """Livro, póster ou reprodução autografado pelo próprio artista ou escritor, segundo o anúncio.
+    Devolve None, ou (nível, indicação): 2 = o anúncio dá pormenores que se podem verificar ou é
+    de uma livraria; 1 = só diz "autografado". Nunca é uma autenticação da assinatura.
+    Na dúvida sobre quem assinou, o anúncio fica de fora."""
+    name, title = it.get("artist"), str(it.get("title") or "")
+    writer = name in WRITERS
+    if it.get("area") == "Arte" or not (writer or name in followed):
+        return None
+    desc = str(it.get("description") or "") if text is None else text
+    raw = title + " | " + desc
+    t, d = _plain(title), _plain(desc)
+    shop = it.get("source") not in ("OLX", "CustoJusto", "Vinted", "Wallapop", "Marktplaats", "eBay", "eBay Livros") and it.get("area") != "Usados"
+    is_book, is_print = bool(AUT_BOOK.search(t)), bool(AUT_PRINT.search(t))
+    if AUT_OBJECT.search(t) or (AUT_ART.search(t) and not (is_book or is_print or shop)):
+        return None
+    if not (writer or is_book or is_print or it.get("area") == "Livros"):
+        book, art = AUT_STRONG.search(d), AUT_ART.search(d)
+        if not book or (art and art.start() < book.start()):
+            return None
+    # Frase a frase ("#" separa-as): "Dedicatória autógrafa. Capa de Fulano" não quer dizer que Fulano assinou.
+    phrases = re.split(r"(?<=\w{3})[.;]\s+(?=[A-ZÀ-Ý])|\s\|\s", raw)
+    t, clean = AUT_NOT.sub(" # ", t), " # ".join(AUT_NOT.sub(" # ", _plain(x)) for x in phrases)
+    names = [name] + ([AUT_ALIAS[name]] if name in AUT_ALIAS else [])
+    who = r"(?:" + "|".join(re.escape(_plain(n).strip()) for n in names) + r")"
+    # Assinado / dedicatória "por <nome>"
+    named = re.search(AUT_WORD + r" (?:\w+ ){0,4}?(?:por|pel[oa]|d[eoa]|by|artista|pintora?|mestre|autora?) (?:\w+ ){0,2}?" + who + r"\b", clean)
+    if named and re.search(r"\b(?:dirigid[oa]|oferecid[oa]|para|ao?)\b", named.group(0).replace("a mao", "")):
+        named = None
+    if not (named or AUT_YES.search(clean)):
+        return None
+    # "da autora" num livro de um homem (ou o contrário): assinou outra pessoa.
+    wrong = r"(?:pelo|do) (?:propri[oa] )?(?:autor|artista|pintor|escritor)" if name in AUT_WOMEN else r"(?:pela|da) (?:propri[oa] )?(?:autora|artista|pintora|escritora)"
+    if name not in AUT_WOMEN:
+        wrong = wrong.replace("|artista", "")  # "da artista" num livro sobre dois artistas não chega para excluir
+    if re.search(AUT_WORD + r" (?:\w+ ){0,3}?" + wrong + r"\b", clean) and not named:
+        return None
+    if _other_signer(name, raw) or _namesake(name, raw) or _too_late(name, title, desc):
+        return None
+    if not named:
+        if not any(_name_spots(n, t) for n in names):
+            return None
+        # Artista que não escreve livros, só referido no fim do título: "assinado pelo autor" é de quem escreveu.
+        if not writer and name not in AUT_AUTHORS and not shop and min(x for n in names for x, _ in _name_spots(n, t)) > 40 \
+                and not re.search(AUT_WORD + r" (?:\w+ ){0,3}?(?:artista|pintora?|artist)\b", clean):
+            return None
+        # O artista só ilustrou: "autografado" refere-se em princípio ao autor do texto.
+        if not writer and re.search(r"\b(?:ilustra\w*|illustrat\w*|capa|desenhos|gravuras|il) (?:\w+ ){0,3}?(?:de|do|da|por|by|) ?" + who + r"\b", clean) \
+                and not re.search(AUT_WORD + r" (?:\w+ ){0,3}?(?:artista|pintora?|artist)\b", clean):
+            return None
+    # Num cartaz ou reprodução, "assinado" é quase sempre a assinatura impressa.
+    if is_print and not is_book and not AUT_HAND.search(clean):
+        return None
+    detail = next((label for label, rx in AUT_DETAIL if rx.search(clean)), "")
+    if shop:
+        return 2, "Livraria indica: " + (detail or "autografado")
+    if detail:
+        return 2, "Vendedor indica: " + detail
+    return 1, "Só o vendedor diz que está autografado"
+
+
+def aut_plan():
+    names = list(app.ARTISTS) + WRITERS
+    plan = [(a, f"{a} {w}", s) for s, words in AUT_QUERIES.items() for w in words for a in names]
+    plan += [(a, f"{a} {w}", s) for s, words in AUT_ARTIST_QUERIES.items() for w in words for a in app.ARTISTS]
+    if "eBay" in AREAS["Usados"]:  # os artistas já vêm completos da pesquisa normal do eBay
+        plan += [(a, f"{a} signed", "eBay") for a in WRITERS]
+    return plan + [(a, a, s) for s in AUT_SHOPS for a in names]
+
+
+def aut_area(name, source):
+    if name in WRITERS:
+        return AUT_AREA
+    return "Usados" if source in AREAS["Usados"] else "Livros"
+
+
 def mark_sections(it, followed):
-    """Marca o anúncio para as secções "Banda desenhada" (bd) e "Catálogos e exposições" (cat)."""
+    """Marca o anúncio para as secções dos Usados: "Banda desenhada" (bd), "Catálogos" (cat)
+    e "Autografados" (aut)."""
+    if not it.get("aut"):
+        info = aut_info(it, followed)
+        if info:
+            it["aut"], it["aut_ev"] = info
+    if it.get("area") == AUT_AREA:
+        return
     if it.get("bd") or is_bd(it, followed):
         it["bd"] = True
     if not it.get("bd") and is_catalogo(it, followed):
@@ -545,23 +770,37 @@ def main():
     old_items = {it["key"]: it for it in old.get("items", [])}
     found, status = {}, []
     ok_pairs = set()
-    for area, sources in AREAS.items():
-        for source in sources:
-            st = {"area": area, "source": source, "ok": 0, "failed": 0, "results": 0, "errors": []}
-            for artist in artists:
-                if area not in ARTIST_AREAS.get(artist, (area,)):
-                    continue
-                if time.time() - started > args.max_minutos * 60:
-                    st["errors"].append("tempo máximo atingido")
-                    break
-                try:
-                    rows = app.search_one(source, artist, "Todas", 60, [])
-                except Exception as exc:
-                    st["failed"] += 1
-                    if len(st["errors"]) < 3:
-                        st["errors"].append(f"{artist}: {type(exc).__name__}: {str(exc)[:160]}")
-                    continue
-                st["ok"] += 1
+
+    def search_source(job):
+        """Uma fonte, um artista de cada vez. Devolve o estado e os resultados por artista."""
+        area, source = job
+        st = {"area": area, "source": source, "ok": 0, "failed": 0, "results": 0, "errors": []}
+        out = []
+        for artist in artists:
+            if area not in ARTIST_AREAS.get(artist, (area,)):
+                continue
+            if time.time() - started > args.max_minutos * 60:
+                st["errors"].append("tempo máximo atingido")
+                break
+            try:
+                rows = app.search_one(source, artist, "Todas", 60, [])
+            except Exception as exc:
+                st["failed"] += 1
+                if len(st["errors"]) < 3:
+                    st["errors"].append(f"{artist}: {type(exc).__name__}: {str(exc)[:160]}")
+                continue
+            st["ok"] += 1
+            st["results"] += len(rows)
+            out.append((artist, rows))
+        return st, out
+
+    # Fontes diferentes em paralelo (cada site recebe um pedido de cada vez): em série,
+    # a pesquisa já esgotava os 80 minutos e as secções ficavam a meio.
+    jobs = [(area, source) for area, sources in AREAS.items() for source in sources]
+    with ThreadPoolExecutor(6) as ex:
+        for st, out in ex.map(search_source, jobs):
+            area, source = st["area"], st["source"]
+            for artist, rows in out:
                 ok_pairs.add((source, artist.casefold()))
                 for r in rows:
                     if not r.get("url"):
@@ -572,9 +811,9 @@ def main():
                     if is_sold_text(item):
                         continue
                     found.setdefault(k, item)
-                st["results"] += len(rows)
             status.append(st)
-            print(f"{area:7} {source:40} ok={st['ok']:3} falhas={st['failed']:3} resultados={st['results']}")
+            print(f"{area:7} {source:40} ok={st['ok']:3} falhas={st['failed']:3} resultados={st['results']}", flush=True)
+    print(f"Pesquisa por artista: {(time.time() - started) / 60:.0f} min", flush=True)
 
     # Imprensa Nacional-Casa da Moeda: tudo o que seja arte impressa por eles, de qualquer artista.
     if not args.so_extra:
@@ -664,7 +903,7 @@ def main():
         status.append(st)
         print(f"Usados  Reproduções (pesquisa)                   ok={st['ok']:3} falhas={st['failed']:3} resultados={st['results']}")
 
-    # Banda desenhada e catálogos: pesquisas próprias para cada artista seguido.
+    # Banda desenhada, catálogos e autografados: pesquisas próprias.
     if not args.so_extra:
         followed = set(app.ARTISTS)
         bd_plan = [(a, w if not need else f"{w} {a if need == '*' else need}", s)
@@ -673,10 +912,11 @@ def main():
                   [(a, f"{a} {w}", s) for a in app.ARTISTS for w in ("ilustrações", "infantil") for s in ("OLX", "CustoJusto")]
         cat_plan = [(a, f"{a} {w}", s) for a in app.ARTISTS for w in CAT_QUERIES for s in CAT_SOURCES]
         for label, plan, area_of, wanted in (
-                ("Banda desenhada (pesquisa)", bd_plan, lambda s: "Usados" if s in AREAS["Usados"] else "Livros",
+                ("Banda desenhada (pesquisa)", bd_plan, lambda a, s: "Usados" if s in AREAS["Usados"] else "Livros",
                  lambda it, full: is_bd(it, followed, full)),
-                ("Catálogos (pesquisa)", cat_plan, lambda s: "Usados",
-                 lambda it, full: bool(_artist_spots(it["artist"], it["title"] + " " + full)) and is_catalogo(it, followed))):
+                ("Catálogos (pesquisa)", cat_plan, lambda a, s: "Usados",
+                 lambda it, full: bool(_artist_spots(it["artist"], it["title"] + " " + full)) and is_catalogo(it, followed)),
+                ("Autografados (pesquisa)", aut_plan(), aut_area, lambda it, full: aut_info(it, followed, full))):
             st = {"area": "Usados", "source": label, "ok": 0, "failed": 0, "results": 0, "errors": []}
             done = run_plan(plan, started + args.max_minutos * 60)
             if len(done) < len(plan):
@@ -694,11 +934,18 @@ def main():
                         continue
                     k = key_of(r["url"])
                     item = {f: r.get(f) for f in KEEP_FIELDS if r.get(f) not in (None, "")}
-                    item.update(key=k, area=area_of(source), query=query, artist=artist)
-                    full = r.get("_full") or ""
-                    if is_sold_text(item) or not wanted(item, full):
+                    item.update(key=k, area=area_of(artist, source), query=query, artist=artist)
+                    full = r.get("_full") or str(item.get("description") or "")
+                    hit = None if is_sold_text(item) else wanted(item, full)
+                    if not hit:
                         continue
-                    if label.startswith("Banda"):  # a descrição guardada é cortada: fica já decidido
+                    # A descrição guardada é cortada: a decisão fica já tomada.
+                    if label.startswith("Autografados"):
+                        it = found.setdefault(k, item)
+                        if hit[0] > it.get("aut", 0):
+                            it["aut"], it["aut_ev"] = hit
+                        st["results"] += 1
+                    elif label.startswith("Banda"):
                         found.setdefault(k, item)["bd"] = True
                         st["results"] += 1
                     elif k not in found:
@@ -741,7 +988,7 @@ def main():
     items, removed_unavailable = verify_items(items, old_items, run_at)
     for it in items:
         it["tipo"] = tipo_of(it)
-        if it.get("incm") or is_incm(it):
+        if it.get("area") != AUT_AREA and (it.get("incm") or is_incm(it)):
             it["incm"] = True
         if is_repro(it, set(app.ARTISTS)):
             it["repro"] = True
@@ -752,12 +999,14 @@ def main():
     items.sort(key=lambda x: (x.get("first_seen", ""), x.get("price") or 0), reverse=True)
     out = {
         "app": "Caça à Arte Scout", "version": app.VERSION, "updated": run_at,
-        "duration_s": round(time.time() - started), "artists": app.ARTISTS + extras,
+        "duration_s": round(time.time() - started), "artists": app.ARTISTS + extras, "writers": WRITERS,
         "new_count": len(new_items), "removed_unavailable": removed_unavailable, "status": status, "items": items,
     }
     RESULTS.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"\n{len(items)} anúncios ({len(new_items)} novos, {kept} mantidos de fontes que falharam) em {out['duration_s']} s")
     first_run = not old_items
+    if not any(it.get("area") == AUT_AREA for it in old_items.values()):
+        new_items = [it for it in new_items if it.get("area") != AUT_AREA]  # 1.ª pesquisa dos escritores
     sent = 0 if first_run else telegram(new_items)  # na 1.ª execução não inunda o Telegram
     if sent:
         print("Alertas Telegram enviados:", sent)
