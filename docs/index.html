@@ -24,17 +24,15 @@ header>*,main{max-width:1800px;margin-inline:auto}
 h1{font-size:20px;font-weight:600;margin:0}
 #upd{font-size:12px;color:var(--muted);text-align:right}
 .tabs{display:flex;gap:4px;margin-block:8px;padding:4px;border-radius:12px;background:var(--panel)}
-.tab{flex:1 1 auto;padding:0 4px;height:40px;border:0;border-radius:8px;background:none;color:var(--muted);font-weight:500}
+.tab{flex:1;height:40px;border:0;border-radius:8px;background:none;color:var(--muted);font-weight:500}
 .tab.on{background:var(--raised);color:var(--text)}
 .row{display:flex;gap:8px}
 select,input{flex:1;min-width:0;width:100%;height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:16px}
 .chip,.btn,.more{height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-weight:500;white-space:nowrap}
 .chip.on{border-color:var(--gold);color:var(--gold)}
 .secs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-.note{background:var(--panel);border-radius:12px;padding:12px;margin-bottom:12px;font-size:13px;line-height:1.45;color:var(--muted)}
-.note b{color:var(--text);font-weight:600}.note .chip:not([hidden]){display:block;width:100%;margin-top:10px}
 .sig{color:var(--gold)}.weak{color:#e0a000}
-@media(max-width:359px){.tab{font-size:14px}.secs{gap:4px}.secs .chip.sec{padding:0 4px;font-size:13px}}
+@media(max-width:359px){.secs{gap:4px}.secs .chip.sec{padding:0 4px;font-size:13px}}
 .secs .chip{flex:1 1 auto;height:44px;padding:0 8px;font-size:14px}
 #panel{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--line)}
 #panel .chip{padding:0 8px;overflow:hidden;text-overflow:ellipsis}
@@ -49,7 +47,7 @@ header>*,header>.tabs{margin:0;width:100%;max-width:none}.top{grid-column:1/-1}.
 main{padding:16px 24px calc(env(safe-area-inset-bottom) + 32px)}
 #panel{grid-template-columns:repeat(4,1fr)}
 #panel #tipo,#panel #stateBtn{grid-column:auto!important}
-.secs .chip{flex:none;padding:0 16px}.note .chip{width:auto}
+.secs .chip{flex:none;padding:0 16px}
 }
 @media(hover:hover){.card:hover,.chip:hover,.btn:hover,.more:hover{background:var(--raised)}button,select{cursor:pointer}}
 .card{background:var(--panel);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;color:inherit;text-decoration:none}
@@ -83,7 +81,6 @@ table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:ta
     <button class="tab" data-area="Arte">Arte</button>
     <button class="tab" data-area="Livros">Livros</button>
     <button class="tab" data-area="Usados">Usados</button>
-    <button class="tab" data-area="Autografados">Autografados</button>
   </div>
   <div class="row">
     <input id="q" type="search" placeholder="Título, técnica, fonte" aria-label="Procurar nos anúncios">
@@ -104,7 +101,7 @@ table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:ta
     <input id="maxPrice" type="number" inputmode="decimal" min="0" placeholder="Preço máximo €" aria-label="Preço máximo em euros">
     <button class="chip" id="onlyNew">Só novidades</button>
     <button class="chip" id="withPrice">Só com preço</button>
-    <select id="tipo" style="grid-column:1/-1" aria-label="Tipo"><option value="">Todos os tipos</option></select>
+    <select id="tipo" class="usados-only" style="grid-column:1/-1" aria-label="Tipo"><option value="">Todos os tipos</option></select>
     <button class="chip" id="newArtist">Outro artista</button>
     <button class="chip" id="clear">Limpar filtros</button>
     <button class="chip quiet" id="stateBtn" style="grid-column:1/-1">Estado das fontes</button>
@@ -114,8 +111,6 @@ table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:ta
     <button class="chip sec" data-sec="cat">Catálogos</button>
     <button class="chip sec" data-sec="repro">Reproduções</button>
   </div>
-  <div class="note" id="autNote" hidden><b>Confirma sempre antes de pagar.</b> A app só lê o que o anúncio diz e não garante que a assinatura é verdadeira. Pede uma fotografia nítida da assinatura e da página, pergunta de onde veio o livro e paga com protecção do comprador.
-    <button class="chip" id="autWeak"></button></div>
   <div id="info"></div>
   <div class="grid" id="grid"></div>
   <button class="more" id="more" hidden>Mostrar mais</button>
@@ -141,11 +136,9 @@ table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:ta
 const REPO = "jfcarvalho1/caca-arte";
 const PAGE = 60;
 let lastLoad = 0, P55 = [], p55State = "";
-let DATA = {items: [], status: []}, area = "Arte", shown = PAGE, onlyNew = false, withPrice = false, maxPrice = null, incm = false, sec = "", autWeak = false;
+let DATA = {items: [], status: []}, area = "Arte", shown = PAGE, onlyNew = false, withPrice = false, maxPrice = null, incm = false, sec = "";
 // Secções dos Usados (só uma de cada vez): campo do anúncio.
 const SECS = {bd: 1, cat: 1, repro: 1};
-const AUT = "Autografados";  // área própria: tudo o que está autografado, venha de onde vier
-const hasTipo = () => area === "Usados" || area === AUT;
 const TIPOS = ["Postal", "Serigrafia", "Litografia", "Gravura", "Pintura", "Desenho", "Escultura", "Cerâmica e azulejo", "Tapeçaria", "Fotografia", "Reprodução ou cartaz", "Livro ou catálogo", "Outros"];
 const $ = id => document.getElementById(id);
 const fold = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -153,7 +146,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const fmtDate = iso => { try { return new Date(iso).toLocaleDateString("pt-PT", {day:"2-digit", month:"short"}); } catch(e) { return ""; } };
 const eur = v => v == null ? "Preço sob consulta" : v.toLocaleString("pt-PT", {style:"currency", currency:"EUR", maximumFractionDigits: v % 1 ? 2 : 0});
 function save() { try { localStorage.setItem("caf", JSON.stringify({area, artist:$("artist").value, sort:$("sort").value, onlyNew, withPrice, maxPrice, source:$("source").value, tipo:$("tipo").value, incm, sec})); } catch(e) {} }
-function restore() { try { const s = JSON.parse(localStorage.getItem("caf") || "{}"); if (s.area) area = s.area; if (area === "Usados" && s.sec === "aut") area = AUT; onlyNew = !!s.onlyNew; withPrice = !!s.withPrice; maxPrice = s.maxPrice ?? null; incm = !!s.incm; sec = SECS[s.sec] ? s.sec : (s.repro ? "repro" : ""); return s; } catch(e) { return {}; } }
+function restore() { try { const s = JSON.parse(localStorage.getItem("caf") || "{}"); if (s.area) area = s.area; if (area === "Autografados") area = "Usados"; onlyNew = !!s.onlyNew; withPrice = !!s.withPrice; maxPrice = s.maxPrice ?? null; incm = !!s.incm; sec = SECS[s.sec] ? s.sec : (s.repro ? "repro" : ""); return s; } catch(e) { return {}; } }
 
 // Os dados têm mais de 4 MB: não cabem no localStorage do iPhone, por isso ficam na Cache API.
 const DATA_CACHE = "caca-arte-dados", DATA_KEY = "data/resultados.json";
@@ -216,36 +209,29 @@ async function loadP55(force) {
 function filtered() {
   const q = fold($("q").value), src = $("source").value;
   const lastRun = DATA.updated;
-  const useSec = area === AUT ? "aut" : area === "Usados" ? sec : "";
+  const useSec = area === "Usados" ? sec : "";
   const INCM = "__incm", useIncm = $("source").value === INCM;
-  // Usados: inclui tudo o que é da Imprensa Nacional (também livros de alfarrabistas)
+  // Usados: inclui tudo o que é da Imprensa Nacional (também livros de alfarrabistas) e os livros
+  // autografados pelos escritores; destes, só os que dão pormenores da assinatura (contra burlas).
   let rows = useSec ? DATA.items.filter(it => it[useSec]) :
-    DATA.items.concat(P55).filter(it => it.area === area || (area === "Usados" && it.incm));
-  // Autografados: os que não dão nenhum pormenor da assinatura só aparecem a pedido.
-  if (useSec === "aut") {
-    const weak = rows.filter(it => it.aut < 2).length;
-    $("autWeak").hidden = !weak;
-    $("autWeak").textContent = autWeak ? "Esconder os sem pormenores" : `Ver também ${weak} sem pormenores`;
-    if (!autWeak) rows = rows.filter(it => it.aut >= 2);
-  }
+    DATA.items.concat(P55).filter(it => it.area === area || (area === "Usados" && (it.incm || (it.area === "Autografados" && it.aut >= 2))));
   // Imprensa Nacional: os artistas vêm dos próprios anúncios (todos, não só os seguidos)
   const asel = $("artist"), aprev = asel.value;
   const followed = DATA.artists || [];
   // Banda desenhada e catálogos: a lista tem todos os artistas seguidos, com o número de anúncios de cada um.
-  const counted = useSec === "bd" || useSec === "cat" || useSec === "aut", perArtist = {};
-  const by = it => useSec === "aut" && it.aut_by || it.artist;  // quem assinou
-  if (counted) rows.forEach(it => perArtist[by(it)] = (perArtist[by(it)] || 0) + 1);
-  const writers = useSec === "aut" ? DATA.writers || [] : [];
-  const names = useSec === "aut" ? followed.concat(writers) : (useIncm || useSec === "repro") ? [...new Set(rows.map(it => it.artist))].sort((x, y) =>
+  const counted = useSec === "bd" || useSec === "cat", perArtist = {};
+  if (counted) rows.forEach(it => perArtist[it.artist] = (perArtist[it.artist] || 0) + 1);
+  const writers = area === "Usados" && !useSec ? DATA.writers || [] : [];
+  const names = writers.length && !useIncm ? followed.concat(writers) : (useIncm || useSec === "repro") ? [...new Set(rows.map(it => it.artist))].sort((x, y) =>
     (followed.includes(y) - followed.includes(x)) || x.localeCompare(y, "pt")) : followed;
   const opt = n => `<option value="${esc(n)}">${esc(n)}${counted ? ` (${perArtist[n] || 0})` : ""}</option>`;
-  asel.innerHTML = writers.length ?
-    `<option value="">Todos os artistas e escritores</option><optgroup label="Artistas">${followed.map(opt).join("")}</optgroup><optgroup label="Escritores">${writers.map(opt).join("")}</optgroup>` :
+  asel.innerHTML = writers.length && !useIncm ?
+    `<option value="">Todos os artistas e escritores</option><optgroup label="Artistas">${followed.map(opt).join("")}</optgroup><optgroup label="Escritores (autografados)">${writers.map(opt).join("")}</optgroup>` :
     '<option value="">Todos os artistas</option>' + names.map(opt).join("");
   asel.value = names.includes(aprev) ? aprev : "";
-  // Tipo de obra: só nos Usados e nos Autografados
+  // Tipo de obra: só nos Usados
   const tsel = $("tipo"), tprev = tsel.value;
-  if (hasTipo()) {
+  if (area === "Usados") {
     // todos os tipos aparecem sempre, com o número de anúncios de cada um
     const count = {}; rows.forEach(it => { const t = it.tipo || "Outros"; count[t] = (count[t] || 0) + 1; });
     tsel.innerHTML = '<option value="">Todos os tipos</option>' + TIPOS.map(t => `<option value="${esc(t)}">${esc(t)} (${count[t] || 0})</option>`).join("");
@@ -263,10 +249,10 @@ function filtered() {
   sel.innerHTML = '<option value="">Todas as fontes</option>' + opts.map(o => o[1]).join("");
   sel.value = sources.includes(prev) || (prev === INCM && nIncm) ? prev : "";
   const art = $("artist").value;
-  if (art) rows = rows.filter(it => by(it) === art);
+  if (art) rows = rows.filter(it => it.artist === art || (it.aut && it.aut_by === art));
   if (sel.value === INCM) rows = rows.filter(it => it.incm);
   else if (sel.value) rows = rows.filter(it => it.source === sel.value);
-  if (q) rows = rows.filter(it => (it._txt ??= fold(it.title + " " + it.description + " " + it.source + " " + it.artist)).includes(q));
+  if (q) rows = rows.filter(it => (it._txt ??= fold(it.title + " " + it.description + " " + it.source + " " + it.artist + " " + autNote(it))).includes(q));
   if (onlyNew) rows = rows.filter(it => it.first_seen === lastRun || isRecent(it));
   if (withPrice) rows = rows.filter(it => it.price != null);
   if (maxPrice) rows = rows.filter(it => it.price != null && it.price <= maxPrice);
@@ -287,11 +273,9 @@ function render() {
   $("onlyNew").classList.toggle("on", onlyNew);
   document.querySelectorAll(".usados-only").forEach(e => e.hidden = area !== "Usados");
   document.querySelectorAll(".sec").forEach(b => b.classList.toggle("on", b.dataset.sec === sec));
-  $("tipo").hidden = !hasTipo();
-  $("autNote").hidden = area !== AUT;
   $("withPrice").classList.toggle("on", withPrice);
   const rows = filtered();
-  const n = ["artist", "source"].concat(hasTipo() ? "tipo" : []).filter(id => $(id).value).length + onlyNew + withPrice + !!maxPrice;
+  const n = ["artist", "source"].concat(area === "Usados" ? "tipo" : []).filter(id => $(id).value).length + onlyNew + withPrice + !!maxPrice;
   $("filters").textContent = n ? `Filtros (${n})` : "Filtros";
   $("filters").classList.toggle("on", n > 0);
   const newN = rows.filter(isRecent).length;
@@ -303,20 +287,19 @@ function render() {
   $("more").hidden = rows.length <= shown;
   save();
 }
-// Autografados: a prova do anúncio. Nas outras áreas: só uma nota, que nunca dá a assinatura como certa.
-function autLine(it) {
+// Nota da legenda: diz o que o anúncio indica, nunca dá a assinatura como certa.
+function autNote(it) {
   if (!it.aut) return "";
-  const weak = it.aut < 2 ? " weak" : "";
-  if (area === AUT) return `<div class="wrap${weak}">${esc(it.aut_ev)}</div>${it.aut_txt ? `<div class="wrap">“${esc(it.aut_txt)}”</div>` : ""}`;
-  return `<div class="wrap sig${weak}">Autografado${it.aut_by ? " por " + esc(it.aut_by) : ""}, segundo o anúncio</div>`;
+  const what = it.aut < 2 ? "sem pormenores" : String(it.aut_ev || "").replace(/^.*?: /, "").replace(/^autografado$/, "");
+  return `Autografado${it.aut_by ? " por " + it.aut_by : ""}, segundo o anúncio${what ? ": " + what : ""}`;
 }
 function card(it) {
   const img = it.image ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(it.image)}" alt="" onerror="this.outerHTML='<div class=noimg>sem imagem</div>'">` : `<div class="noimg">sem imagem</div>`;
   const prev = it.previous_price != null && it.previous_price !== it.price ? `<s>${eur(it.previous_price)}</s>` : "";
   return `<a class="card" href="${esc(it.url)}" target="_blank" rel="noopener">${img}
     <div class="body"><div class="price">${eur(it.price)}${prev}</div><div class="title">${esc(it.title)}</div>
-    <div class="meta"><div>${esc(area === AUT && it.aut_by || it.artist)}</div>${autLine(it)}
-    <div>${esc(it.source)}${hasTipo() && it.tipo && it.tipo !== "Outros" ? " · " + esc(it.tipo) : ""}</div>
+    <div class="meta"><div>${esc(it.artist)}</div>${it.aut ? `<div class="wrap sig${it.aut < 2 ? " weak" : ""}">${esc(autNote(it))}</div>` : ""}
+    <div>${esc(it.source)}${area === "Usados" && it.tipo && it.tipo !== "Outros" ? " · " + esc(it.tipo) : ""}</div>
     <div>${isRecent(it) ? '<span class="novo">Novo</span> · ' : ""}${it.published ? "publicado " + fmtDate(it.published) : "visto " + fmtDate(it.first_seen)}${it.location ? " · " + esc(it.location) : ""}</div>${it.source === "eBay" && it.shipping ? `<div class="wrap"${it.shipping.startsWith("⚠") ? ' style="color:#e0a000"' : ""}>${esc(it.shipping)}</div>` : ""}</div></div></a>`;
 }
 
@@ -325,7 +308,6 @@ document.querySelectorAll(".sec").forEach(b => b.onclick = () => { sec = sec ===
 ["artist", "sort", "source", "tipo"].forEach(id => $(id).onchange = () => { shown = PAGE; render(); });
 $("q").oninput = () => { shown = PAGE; render(); };
 $("more").onclick = () => { shown += PAGE; render(); };
-$("autWeak").onclick = () => { autWeak = !autWeak; shown = PAGE; render(); };
 $("onlyNew").onclick = () => { onlyNew = !onlyNew; shown = PAGE; render(); };
 $("withPrice").onclick = () => { withPrice = !withPrice; shown = PAGE; render(); };
 $("maxPrice").oninput = () => { const n = $("maxPrice").valueAsNumber; maxPrice = n > 0 ? n : null; shown = PAGE; render(); };
