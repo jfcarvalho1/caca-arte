@@ -16,23 +16,22 @@ jobs:
       - run: pip install -q rapidfuzz certifi
       - name: Testar com o pedido normal do Scout
         run: |
-          mkdir -p out
           cat > probe.py <<'P'
-          import sys, time
+          import sys, time, re, zlib, base64
           sys.path.insert(0, "scout")
           import Caca_Arte_Scout as app
-          for n, p in enumerate(["", "serigrafias-cruzeiro-seixas"]):
+          for p in ["", "serigrafias-cruzeiro-seixas", "serigrafias-alfredo-luz", "serigrafias-artur-bual", "serigrafias-joao-cutileiro",
+                    "serigrafias-jose-de-guimaraes", "serigrafias-julio-pomar", "serigrafias-manuel-cargaleiro", "serigrafias-mario-cesariny",
+                    "serigrafias-nadir-afonso", "serigrafias-helena-vieira-da-silva"]:
               try:
-                  raw = app.get("https://www.serigrafiaseafins.pt/" + p, 25)
-                  open(f"out/{n}.html", "wb").write(raw)
-                  print("OK", p or "inicio", len(raw), "P.V.P." in raw.decode("utf-8", "replace"))
+                  raw = app.get("https://www.serigrafiaseafins.pt/" + p, 25).decode("utf-8", "replace")
+                  raw = re.sub(r"<(script|style|svg)\b.*?</\1>", "", raw, flags=re.S)
+                  b = base64.b64encode(zlib.compress(raw.encode(), 9)).decode()
+                  print("PAGE", p or "inicio", len(raw))
+                  for i in range(0, len(b), 4000):
+                      print("DATA", b[i:i+4000])
               except Exception as e:
                   print("FALHOU", p or "inicio", type(e).__name__, str(e)[:200])
-              time.sleep(3)
+              time.sleep(2)
           P
           python probe.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: paginas
-          path: out
-          if-no-files-found: ignore
