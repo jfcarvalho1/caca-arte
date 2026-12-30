@@ -25,7 +25,8 @@ jobs:
                     "serigrafias-nadir-afonso", "serigrafias-helena-vieira-da-silva"]:
               try:
                   raw = app.get("https://www.serigrafiaseafins.pt/" + p, 25).decode("utf-8", "replace")
-                  raw = re.sub(r"<(script|style|svg)\b.*?</\1>", "", raw, flags=re.S)
+                  raw = re.sub(r"<(script|svg)\b.*?</\1>", "", raw, flags=re.S)
+                  raw = re.sub(r"<style\b.*?</style>", lambda m: "<style>" + "".join(re.findall(r"\[data-mesh-id=[^{}]*\{[^{}]*\}", m[0])) + "</style>", raw, flags=re.S)
                   b = base64.b64encode(zlib.compress(raw.encode(), 9)).decode()
                   print("PAGE", p or "inicio", len(raw))
                   for i in range(0, len(b), 4000):
