@@ -1,0 +1,38 @@
+name: Teste Serigrafias e Afins
+on:
+  push:
+    branches: [probe-serigrafias]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q rapidfuzz certifi
+      - name: Testar com o pedido normal do Scout
+        run: |
+          mkdir -p out
+          cat > probe.py <<'P'
+          import sys, time
+          sys.path.insert(0, "scout")
+          import Caca_Arte_Scout as app
+          for n, p in enumerate(["", "serigrafias-cruzeiro-seixas"]):
+              try:
+                  raw = app.get("https://www.serigrafiaseafins.pt/" + p, 25)
+                  open(f"out/{n}.html", "wb").write(raw)
+                  print("OK", p or "inicio", len(raw), "P.V.P." in raw.decode("utf-8", "replace"))
+              except Exception as e:
+                  print("FALHOU", p or "inicio", type(e).__name__, str(e)[:200])
+              time.sleep(3)
+          P
+          python probe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paginas
+          path: out
+          if-no-files-found: ignore
