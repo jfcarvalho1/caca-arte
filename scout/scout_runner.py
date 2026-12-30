@@ -29,6 +29,8 @@ sys.path.insert(0, str(HERE))
 
 import Caca_Arte_Scout as app  # noqa: E402
 
+_pause = time.sleep  # o main() anula time.sleep
+
 DATA_DIR = ROOT / "docs" / "data"
 RESULTS = DATA_DIR / "resultados.json"
 EXTRA_ARTISTS = DATA_DIR / "artistas_extra.json"
@@ -387,6 +389,8 @@ AUT_NOT = re.compile(
     r"\b(?:autografo|assinatura|dedicatoria) (?:em )?(?:fac ?simil\w*|impress[ao])\b|"
     r"\b(?:tem|com) (?:uma )?dedicatoria (?:particular|pessoal|de oferta|de posse|de anterior|do anterior|entre)\b|"
     r"\bdedicatoria (?:particular|de oferta|de posse|de familia|nao do autor|que nao e do autor)\b|"
+    r"\bdedicatorias? (?:\w+ ){0,2}?d[oa] (?:filh[oa]|viuva|mulher|irm[ao]|net[oa]|familia|editor|editora|tradutora?|prefaciadora?|ilustradora?)\b|"
+    r"\b(?:marca|rubrica|assinatura) de posse(?: autograf\w+)?\b|\bassinaturas? (?:\w+ )?carimbo\b|\bcapa (?:\w+ )?assinada\b|"
     r"\b(?:contrato|acordo|tratado|artigos?|textos?|prefacio) assinad[oa]s?\b|\bcartas? autografas?\b(?= de outr)")
 _ROLE = r"(?:autor|autora|artista|pintor|pintora|poeta|escritor|escritora|mestre|author|artist)"
 # Diz que foi autografado. "Dedicatória" ou "assinado" sozinhos podem ser de quem ofereceu o livro.
@@ -423,6 +427,9 @@ AUT_ALIAS = {"Manuel Cargaleiro": "Cargaleiro", "José Saramago": "Saramago", "M
              "Amadeo de Souza-Cardoso": "Amadeo Souza Cardoso"}
 # Outras pessoas com o mesmo apelido: nomes próprios que podem vir antes do nome procurado.
 AUT_GIVEN = {"Vieira da Silva": {"helena", "elena"}, "Noronha da Costa": {"luis"}, "Almada Negreiros": {"jose"}}
+# Livros sobre a pessoa: "dedicatória do autor" é de quem o escreveu.
+AUT_ABOUT = r"(?:\bsr|\bsenhor|\bsobre|\bhomenagem a|\btributo a|\bvida e obra|\bretrato|\bbiografia|\bcartas a) (?:\w+ ){0,2}?"
+AUT_LOT = re.compile(r"\bsaldos?\b|\bfeira\b|\bdesde \d|\be (?:muitos )?outros\b|\boutros livros\b|\bvarios livros\b|\blow cost\b|\blote\b")
 AUT_BOOK = re.compile(r"\blivros?\b|\bbooks?\b|\blibros?\b|\bcatalog\w*|\bmonografia|\bedicao\b|\bedition\b|\bed\b|\bpaginas\b|\bpp\b|"
                       r"\bpags?\b|\beditora\b|\bexemplar\b|\bhardback\b|\bhardcover\b|\bpaperback\b|\brevista\b|\bpoemas?\b|\bpoesia\b|\balbum\b")
 AUT_STRONG = re.compile(r"\blivros?\b|\bcatalogos?\b|\bcartaz(?:es)?\b|\bposters?\b|\bexemplar\b|\bbooks?\b")
@@ -432,8 +439,9 @@ AUT_ART = re.compile(r"\bserigraf\w*|\blitograf\w*|\blitogravura|\blithograph\w*
                      r"\bpinturas?\b|\bquadros?\b|\boleo\b|\bacrilico\b|\baguarela\b|\btecnica mista|\bguache|\bdesenhos? origina\w+|\bpastel\b|"
                      r"\bescultura|\bazulejos?\b|\bceramica|\bprato\b|\bjarras?\b|\btapecaria|\bheliogra\w+")
 AUT_OBJECT = re.compile(r"\bfutbol\b|\bfutebol\b|\bfootball\b|\bcamisola|\bcamiseta|\bjersey\b|\bbalon\b|\bbola\b|\bmoedas?\b|\bmedalha|\bselos?\b|"
-                        r"\bcromos?\b|\btrading card|\bvinil\b|\blp\b|\bcd\b|\bdvd\b|\bcaneca\b|\borlando pride\b")
+                        r"\bcromos?\b|\btrading card|\bvinil\b|\blp\b|\bcd\b|\bdvd\b|\bcaneca\b|\borlando pride\b|\bphotograph\b|\bfotografia assinada\b|^ escultura de\b|\bbusto\b")
 _AUT_PUB = {"assirio", "dom", "editorial", "edicao", "edicoes", "editora", "livro", "livros", "circulo", "porto", "relogio", "autor", "autora",
+            "em", "bom", "estado", "capas", "caoa", "prefacio", "coleccao", "colecao", "contos", "romance", "desenhos", "publicacoes", "ilustracoes", "entrego", "portes",
             "primeira", "raro", "muito", "bom", "como", "novo", "com", "capa", "lisboa", "coimbra", "imprensa", "titulo", "bertrand", "caminho"}
 AUT_QUERIES = {"OLX": ("autografado", "dedicatória autor", "assinado"), "CustoJusto": ("autografado", "dedicatória"),
                "Vinted": ("autografado",), "IberLibro / AbeBooks": ("autografado", "dedicatória", "signed")}
@@ -454,7 +462,7 @@ def _name_spots(name, plain):
 def _other_signer(name, text):
     """O texto diz que quem assinou foi outra pessoa."""
     last = _plain(name).split()[-1]
-    cap = r"[A-ZÀ-Ý][\wÀ-ÿ'’.-]*"
+    cap = r"(?:[A-ZÀ-Ý]\.|[A-ZÀ-Ý][\wÀ-ÿ'’-]*)"
     signer = re.compile(r"(?i:\b(?:autografad[oa]s?|assinad[oa]s?|rubricad[oa]s?|dedicat[oó]rias?(?: aut[oó]grafas?| manuscritas?| assinadas?)*|signed|inscribed)"
                         r"(?:\s+e\s+(?:numerad|datad|dedicad|assinad)[oa]s?)?)\s+"
                         r"(?P<by>(?i:por|pel[oa]|d[eoa]|by)\s+)?(?P<role>(?i:" + _ROLE + r"|editor[a]?|ilustradora?)\s+)?"
@@ -468,7 +476,9 @@ def _other_signer(name, text):
                 others = True
             else:
                 own = True
-        elif set(words) & _AUT_PUB or (not m.group("by") and (len(words) < 2 or re.match(r"(?i)signed|inscribed", m.group(0)))) \
+        elif re.match(r"(?i)autora?\b", m.group("role") or "") and len(words) < 2:
+            continue  # "assinada pela autora Navegações": vem a seguir o título
+        elif words[0] in _AUT_PUB or (not m.group("by") and set(words) & _AUT_PUB) or (not m.group("by") and (len(words) < 2 or re.match(r"(?i)signed|inscribed", m.group(0)))) \
                 or (m.group("by") and len(words) < 2 and not m.group("role")):
             continue
         else:
@@ -480,7 +490,7 @@ def _namesake(name, text):
     """Outra pessoa com o mesmo apelido ("Marta Vieira da Silva", "Marcus de Noronha da Costa")."""
     ok = AUT_GIVEN.get(name)
     if ok is None:
-        return False
+        return " isabel ary dos santos " in _plain(text) and name == "Ary dos Santos"
     before = re.findall(r"([A-ZÀ-Ý][a-zà-ÿ]+)\s+(?:d[ae]\s+)?" + r"\s+".join(map(re.escape, name.split())) + r"\b", text)
     skip = ok | {"livro", "catalogo", "cartaz", "poster", "artista", "artist", "pintora", "pintor", "sobre", "exposicao", "de", "da", "desenhos", "ilustracoes"}
     return any(_plain(w).strip() not in skip for w in before) or bool(re.search(r"\bmarcus\b|\bmaria jose de almada\b|\bmarta\b", _plain(text)))
@@ -519,14 +529,14 @@ def aut_info(it, followed, text=None):
         if not book or (art and art.start() < book.start()):
             return None
     # Frase a frase ("#" separa-as): "Dedicatória autógrafa. Capa de Fulano" não quer dizer que Fulano assinou.
-    phrases = re.split(r"(?<=\w{3})[.;]\s+(?=[A-ZÀ-Ý])|\s\|\s", raw)
+    phrases = re.split(r"(?:(?<=\w{3})|(?<=\s))[.;]\s+(?=[A-ZÀ-Ý])|\s\|\s", raw)
     t, clean = AUT_NOT.sub(" # ", t), " # ".join(AUT_NOT.sub(" # ", _plain(x)) for x in phrases)
     names = [name] + ([AUT_ALIAS[name]] if name in AUT_ALIAS else [])
     who = r"(?:" + "|".join(re.escape(_plain(n).strip()) for n in names) + r")"
     # Assinado / dedicatória "por <nome>"
-    named = re.search(AUT_WORD + r" (?:\w+ ){0,4}?(?:por|pel[oa]|d[eoa]|by|artista|pintora?|mestre|autora?) (?:\w+ ){0,2}?" + who + r"\b", clean)
-    if named and re.search(r"\b(?:dirigid[oa]|oferecid[oa]|para|ao?)\b", named.group(0).replace("a mao", "")):
-        named = None
+    gap = r"(?:(?:e|com|uma|a|mao|original|extensa|manuscrita|autografa|autografo|assinatura|dedicatoria|propri[oa]|punho|pel[oa]|d[oa]|" \
+          r"(?:assinad|numerad|datad|dedicad|autografad|rubricad)[oa]s?) ){0,6}?"
+    named = re.search(AUT_WORD + " " + gap + r"(?:por|pel[oa]|d[eoa]|by) (?:(?:propri[oa]|grande|organizadora?|tradutora?|" + _ROLE[3:-1] + r") ){0,3}" + who + r"\b", clean)
     if not (named or AUT_YES.search(clean)):
         return None
     # "da autora" num livro de um homem (ou o contrário): assinou outra pessoa.
@@ -538,7 +548,9 @@ def aut_info(it, followed, text=None):
     if _other_signer(name, raw) or _namesake(name, raw) or _too_late(name, title, desc):
         return None
     if not named:
-        if not any(_name_spots(n, t) for n in names):
+        if not any(_name_spots(n, t) for n in names) or (AUT_LOT.search(t) and not AUT_YES.search(t)):
+            return None
+        if re.search(AUT_ABOUT + who, t) or (writer and " in memoriam " in t and not re.match(r" (?:livro )?" + who, t)):
             return None
         # Artista que não escreve livros, só referido no fim do título: "assinado pelo autor" é de quem escreveu.
         if not writer and name not in AUT_AUTHORS and not shop and min(x for n in names for x, _ in _name_spots(n, t)) > 40 \
@@ -551,6 +563,13 @@ def aut_info(it, followed, text=None):
     # Num cartaz ou reprodução, "assinado" é quase sempre a assinatura impressa.
     if is_print and not is_book and not AUT_HAND.search(clean):
         return None
+    if AUT_LOT.search(t):
+        return 1, "Lote de vários livros: confirma qual está autografado"
+    # Obra gráfica descrita só no texto ("Técnica: Litografia"): não é um livro.
+    if not writer and not shop and not is_print and not AUT_STRONG.search(t):
+        book, art = AUT_STRONG.search(d), AUT_ART.search(d)
+        if art and (not book or art.start() < book.start()) and not re.search(r"\bbook|\bhardcover\b|\bhardback\b", t):
+            return None
     detail = next((label for label, rx in AUT_DETAIL if rx.search(clean)), "")
     if shop:
         return 2, "Livraria indica: " + (detail or "autografado")
@@ -559,13 +578,36 @@ def aut_info(it, followed, text=None):
     return 1, "Só o vendedor diz que está autografado"
 
 
+def aut_quote(title, desc):
+    """O que o anúncio diz sobre a assinatura, palavra por palavra (só da descrição)."""
+    rx = re.compile(r"autograf|aut[oó]graf|dedicat[oó]ria|assinad|assinatura|rubricad|\bsigned\b|inscribed|firmad", re.I)
+    text = " ".join(str(desc).split())
+    hits = [m for m in rx.finditer(text) if not re.match(r"assinaturas? de posse", text[m.start():], re.I)]
+    if not hits:
+        return ""
+    best = next((m for m in hits if re.search(r"autor|artista|pintor|poeta|mão|punho|manuscrit|numerad", text[m.start():m.end() + 60], re.I)), hits[0])
+    a = text.rfind(" ", 0, max(0, best.start() - 25)) + 1 if best.start() > 25 else 0
+    b = best.end() + 65
+    b = len(text) if b >= len(text) else text.rfind(" ", 0, b)
+    return ("…" if a else "") + text[a:b].strip(" .;,") + ("…" if b < len(text) else "")
+
+
+def set_aut(it, info, who, desc):
+    it["aut"], it["aut_ev"] = info
+    quote = aut_quote(it.get("title"), desc)
+    if quote:
+        it["aut_txt"] = quote
+    if who != it.get("artist"):
+        it["aut_by"] = who  # livro de um artista seguido, assinado por um escritor
+
+
 def aut_plan():
     names = list(app.ARTISTS) + WRITERS
     plan = [(a, f"{a} {w}", s) for s, words in AUT_QUERIES.items() for w in words for a in names]
     plan += [(a, f"{a} {w}", s) for s, words in AUT_ARTIST_QUERIES.items() for w in words for a in app.ARTISTS]
     if "eBay" in AREAS["Usados"]:  # os artistas já vêm completos da pesquisa normal do eBay
         plan += [(a, f"{a} signed", "eBay") for a in WRITERS]
-    return plan + [(a, a, s) for s in AUT_SHOPS for a in names]
+    return plan + [(a, a, s) for s in AUT_SHOPS for a in WRITERS]  # os artistas já vêm da pesquisa normal
 
 
 def aut_area(name, source):
@@ -580,7 +622,7 @@ def mark_sections(it, followed):
     if not it.get("aut"):
         info = aut_info(it, followed)
         if info:
-            it["aut"], it["aut_ev"] = info
+            set_aut(it, info, it.get("artist"), it.get("description") or "")
     if it.get("area") == AUT_AREA:
         return
     if it.get("bd") or is_bd(it, followed):
@@ -614,28 +656,67 @@ def open_search():
             app.artist_in = saved[1]
 
 
-def run_plan(plan, deadline):
-    """Faz as pesquisas (artista, texto, fonte): fontes em paralelo, cada fonte uma pesquisa de cada vez.
-    Devolve (artista, texto, fonte, resultados ou None, erro) para cada uma que chegou a correr."""
-    by_source = {}
-    for artist, query, source in plan:
-        by_source.setdefault(source, []).append((artist, query))
+# Plataformas grandes: cada uma tem a sua fila e correm ao mesmo tempo. Galerias e livrarias vão todas
+# na mesma fila, uma de cada vez: muitas partilham o alojamento e, com pedidos simultâneos, 13 recusaram
+# a pesquisa (HTTP 403/429, 30-12-2026).
+OWN_LANE = {"OLX": "OLX", "CustoJusto": "CustoJusto", "Vinted": "Vinted", "Wallapop": "Wallapop", "Marktplaats": "Marktplaats",
+            "eBay": "eBay", "eBay Livros": "eBay", "IberLibro / AbeBooks": "IberLibro"}
+SHOP_PAUSE = 0.3  # segundos entre pedidos às galerias e livrarias
+GIVE_UP = 5  # uma fonte que falha as primeiras pesquisas todas não volta a ser incomodada nesta execução
 
-    def work(source):
-        out = []
-        for artist, query in by_source[source]:
+
+def run_lanes(jobs, deadline, limit):
+    """jobs: (texto, fonte, dados). Devolve, pela ordem dos jobs, (texto, fonte, dados, resultados ou None, erro)
+    para cada pesquisa que chegou a correr."""
+    lanes, done = {}, {}
+    for n, (query, source, data) in enumerate(jobs):
+        lanes.setdefault(OWN_LANE.get(source, "lojas"), []).append((n, query, source, data))
+
+    def work(lane):
+        ok, failed = set(), {}
+        for n, query, source, data in lanes[lane]:
             if time.time() > deadline:
                 break
+            if source not in ok and failed.get(source, 0) >= GIVE_UP:
+                done[n] = (query, source, data, None, RuntimeError("fonte sem resposta; pesquisa interrompida"))
+                continue
+            if lane == "lojas":
+                _pause(SHOP_PAUSE)
             try:
-                out.append((artist, query, source, app.search_one(source, query, "Todas", 200, []), None))
+                done[n] = (query, source, data, app.search_one(source, query, "Todas", limit, []), None)
+                ok.add(source)
             except Exception as exc:  # noqa: BLE001
-                out.append((artist, query, source, None, exc))
-        return out
+                done[n] = (query, source, data, None, exc)
+                failed[source] = failed.get(source, 0) + 1
 
-    if not by_source:
-        return []
-    with open_search(), ThreadPoolExecutor(len(by_source)) as ex:
-        return [r for rows in ex.map(work, by_source) for r in rows]
+    if lanes:
+        with ThreadPoolExecutor(len(lanes)) as ex:
+            list(ex.map(work, lanes))
+    return [done[n] for n in sorted(done)]
+
+
+@contextmanager
+def all_words_match():
+    """As palavras da pesquisa podem aparecer por qualquer ordem no anúncio."""
+    from scout_engine import adapters as ad
+    saved = ad.artist_in, getattr(app, "artist_in", None)
+    try:
+        ad.artist_in = _all_words_in
+        if saved[1] is not None:
+            app.artist_in = _all_words_in
+        yield
+    finally:
+        ad.artist_in = saved[0]
+        if saved[1] is not None:
+            app.artist_in = saved[1]
+
+
+def run_plan(plan, deadline):
+    """Faz as pesquisas (artista, texto, fonte) sem o filtro do nome.
+    Devolve (artista, texto, fonte, resultados ou None, erro) para cada uma que chegou a correr."""
+    with open_search():
+        return [(artist, query, source, rows, exc) for query, source, artist, rows, exc in
+                run_lanes([(q, s, a) for a, q, s in plan], deadline, 200)]
 
 
 def detect_artist(text, artists=()):
@@ -771,77 +852,50 @@ def main():
     found, status = {}, []
     ok_pairs = set()
 
-    def search_source(job):
-        """Uma fonte, um artista de cada vez. Devolve o estado e os resultados por artista."""
-        area, source = job
-        st = {"area": area, "source": source, "ok": 0, "failed": 0, "results": 0, "errors": []}
-        out = []
-        for artist in artists:
-            if area not in ARTIST_AREAS.get(artist, (area,)):
+    deadline = started + args.max_minutos * 60
+    jobs = [(artist, source, area) for area, sources in AREAS.items() for source in sources
+            for artist in artists if area in ARTIST_AREAS.get(artist, (area,))]
+    stats = {(area, source): {"area": area, "source": source, "ok": 0, "failed": 0, "results": 0, "errors": []}
+             for area, sources in AREAS.items() for source in sources}
+    done = run_lanes(jobs, deadline, 60)
+    for artist, source, area, rows, exc in done:
+        st = stats[area, source]
+        if exc is not None:
+            st["failed"] += 1
+            if len(st["errors"]) < 3:
+                st["errors"].append(f"{artist}: {type(exc).__name__}: {str(exc)[:160]}")
+            continue
+        st["ok"] += 1
+        st["results"] += len(rows)
+        ok_pairs.add((source, artist.casefold()))
+        for r in rows:
+            if not r.get("url"):
                 continue
-            if time.time() - started > args.max_minutos * 60:
-                st["errors"].append("tempo máximo atingido")
-                break
-            try:
-                rows = app.search_one(source, artist, "Todas", 60, [])
-            except Exception as exc:
-                st["failed"] += 1
-                if len(st["errors"]) < 3:
-                    st["errors"].append(f"{artist}: {type(exc).__name__}: {str(exc)[:160]}")
+            k = key_of(r["url"])
+            item = {f: r.get(f) for f in KEEP_FIELDS if r.get(f) not in (None, "")}
+            item.update(key=k, area=area, artist=artist)
+            if is_sold_text(item):
                 continue
-            st["ok"] += 1
-            st["results"] += len(rows)
-            out.append((artist, rows))
-        return st, out
-
-    # Fontes diferentes em paralelo (cada site recebe um pedido de cada vez): em série,
-    # a pesquisa já esgotava os 80 minutos e as secções ficavam a meio.
-    jobs = [(area, source) for area, sources in AREAS.items() for source in sources]
-    with ThreadPoolExecutor(6) as ex:
-        for st, out in ex.map(search_source, jobs):
-            area, source = st["area"], st["source"]
-            for artist, rows in out:
-                ok_pairs.add((source, artist.casefold()))
-                for r in rows:
-                    if not r.get("url"):
-                        continue
-                    k = key_of(r["url"])
-                    item = {f: r.get(f) for f in KEEP_FIELDS if r.get(f) not in (None, "")}
-                    item.update(key=k, area=area, artist=artist)
-                    if is_sold_text(item):
-                        continue
-                    found.setdefault(k, item)
-            status.append(st)
-            print(f"{area:7} {source:40} ok={st['ok']:3} falhas={st['failed']:3} resultados={st['results']}", flush=True)
+            found.setdefault(k, item)
+    for (area, source), st in stats.items():
+        if st["ok"] + st["failed"] < sum(1 for _, s, a in jobs if (a, s) == (area, source)):
+            st["errors"].append("tempo máximo atingido")
+        status.append(st)
+        print(f"{area:7} {source:40} ok={st['ok']:3} falhas={st['failed']:3} resultados={st['results']}")
     print(f"Pesquisa por artista: {(time.time() - started) / 60:.0f} min", flush=True)
 
     # Imprensa Nacional-Casa da Moeda: tudo o que seja arte impressa por eles, de qualquer artista.
     if not args.so_extra:
         st = {"area": "Usados", "source": "Imprensa Nacional (pesquisa)", "ok": 0, "failed": 0, "results": 0, "errors": []}
-        from scout_engine import adapters as _ad
-        plan = [(q, s) for q in INCM_QUERIES for s in INCM_SOURCES] + \
-               [(q, s) for q in INCM_TECH_QUERIES for s in INCM_TECH_SOURCES]
-        for query, source in plan:
-                if time.time() - started > args.max_minutos * 60:
-                    break
-                tech = query in INCM_TECH_QUERIES
-                orig = _ad.artist_in
-                orig_app = getattr(app, "artist_in", None)
-                try:
-                    if tech:  # todas as palavras, por qualquer ordem
-                        _ad.artist_in = _all_words_in
-                        if hasattr(app, "artist_in"):
-                            app.artist_in = _all_words_in
-                    rows = app.search_one(source, query, "Todas", 60, [])
-                except Exception as exc:
+        done = run_lanes([(q, s, None) for q in INCM_QUERIES for s in INCM_SOURCES], deadline, 60)
+        with all_words_match():
+            done += run_lanes([(q, s, None) for q in INCM_TECH_QUERIES for s in INCM_TECH_SOURCES], deadline, 60)
+        for query, source, _, rows, exc in done:
+                if exc is not None:
                     st["failed"] += 1
                     if len(st["errors"]) < 3:
                         st["errors"].append(f"{source}/{query}: {type(exc).__name__}: {str(exc)[:120]}")
                     continue
-                finally:
-                    _ad.artist_in = orig
-                    if orig_app is not None:
-                        app.artist_in = orig_app
                 st["ok"] += 1
                 ok_pairs.add((source, query.casefold()))
                 for r in rows:
@@ -866,40 +920,27 @@ def main():
     if not args.so_extra:
         st = {"area": "Usados", "source": "Reproduções (pesquisa)", "ok": 0, "failed": 0, "results": 0, "errors": []}
         from scout_engine import adapters as _ad
-        for artist in [a for a in artists if a in app.ARTISTS]:
-            for word in REPRO_QUERIES:
-                for source in REPRO_SOURCES:
-                    if time.time() - started > args.max_minutos * 60:
-                        break
-                    query = f"{artist} {word}"
-                    orig, orig_app = _ad.artist_in, getattr(app, "artist_in", None)
-                    try:
-                        _ad.artist_in = _all_words_in
-                        if orig_app is not None:
-                            app.artist_in = _all_words_in
-                        rows = app.search_one(source, query, "Todas", 60, [])
-                    except Exception as exc:
-                        st["failed"] += 1
-                        if len(st["errors"]) < 3:
-                            st["errors"].append(f"{source}/{query}: {type(exc).__name__}: {str(exc)[:120]}")
-                        continue
-                    finally:
-                        _ad.artist_in = orig
-                        if orig_app is not None:
-                            app.artist_in = orig_app
-                    st["ok"] += 1
-                    ok_pairs.add((source, query.casefold()))
-                    for r in rows:
-                        if not r.get("url"):
-                            continue
-                        k = key_of(r["url"])
-                        item = {f: r.get(f) for f in KEEP_FIELDS if r.get(f) not in (None, "")}
-                        item.update(key=k, area="Usados", query=query, artist=artist)
-                        if is_sold_text(item) or not _ad.artist_in(artist, str(item.get("title", "")) + " " + str(item.get("description", ""))):
-                            continue
-                        if k not in found:
-                            found[k] = item
-                            st["results"] += 1
+        with all_words_match():
+            done = run_lanes([(f"{a} {w}", s, a) for a in artists if a in app.ARTISTS for w in REPRO_QUERIES for s in REPRO_SOURCES], deadline, 60)
+        for query, source, artist, rows, exc in done:
+            if exc is not None:
+                st["failed"] += 1
+                if len(st["errors"]) < 3:
+                    st["errors"].append(f"{source}/{query}: {type(exc).__name__}: {str(exc)[:120]}")
+                continue
+            st["ok"] += 1
+            ok_pairs.add((source, query.casefold()))
+            for r in rows:
+                if not r.get("url"):
+                    continue
+                k = key_of(r["url"])
+                item = {f: r.get(f) for f in KEEP_FIELDS if r.get(f) not in (None, "")}
+                item.update(key=k, area="Usados", query=query, artist=artist)
+                if is_sold_text(item) or not _ad.artist_in(artist, str(item.get("title", "")) + " " + str(item.get("description", ""))):
+                    continue
+                if k not in found:
+                    found[k] = item
+                    st["results"] += 1
         status.append(st)
         print(f"Usados  Reproduções (pesquisa)                   ok={st['ok']:3} falhas={st['failed']:3} resultados={st['results']}")
 
@@ -918,7 +959,8 @@ def main():
                  lambda it, full: bool(_artist_spots(it["artist"], it["title"] + " " + full)) and is_catalogo(it, followed)),
                 ("Autografados (pesquisa)", aut_plan(), aut_area, lambda it, full: aut_info(it, followed, full))):
             st = {"area": "Usados", "source": label, "ok": 0, "failed": 0, "results": 0, "errors": []}
-            done = run_plan(plan, started + args.max_minutos * 60)
+            t0 = time.time()
+            done = run_plan(plan, deadline)
             if len(done) < len(plan):
                 st["errors"].append(f"tempo máximo atingido: {len(plan) - len(done)} pesquisas por fazer")
             for artist, query, source, rows, exc in done:
@@ -943,7 +985,7 @@ def main():
                     if label.startswith("Autografados"):
                         it = found.setdefault(k, item)
                         if hit[0] > it.get("aut", 0):
-                            it["aut"], it["aut_ev"] = hit
+                            set_aut(it, hit, artist, full)
                         st["results"] += 1
                     elif label.startswith("Banda"):
                         found.setdefault(k, item)["bd"] = True
@@ -952,7 +994,7 @@ def main():
                         found[k] = item
                         st["results"] += 1
             status.append(st)
-            print(f"Usados  {label:40} ok={st['ok']:3} falhas={st['failed']:3} resultados={st['results']}")
+            print(f"Usados  {label:40} ok={st['ok']:3} falhas={st['failed']:3} resultados={st['results']} ({(time.time() - t0) / 60:.0f} min)", flush=True)
 
     found = {k: it for k, it in found.items() if not is_homonym(it)}
     old_items = {k: it for k, it in old_items.items() if not is_homonym(it)}

@@ -230,7 +230,8 @@ function filtered() {
   const followed = DATA.artists || [];
   // Banda desenhada e catálogos: a lista tem todos os artistas seguidos, com o número de anúncios de cada um.
   const counted = useSec === "bd" || useSec === "cat" || useSec === "aut", perArtist = {};
-  if (counted) rows.forEach(it => perArtist[it.artist] = (perArtist[it.artist] || 0) + 1);
+  const by = it => useSec === "aut" && it.aut_by || it.artist;  // quem assinou
+  if (counted) rows.forEach(it => perArtist[by(it)] = (perArtist[by(it)] || 0) + 1);
   const writers = useSec === "aut" ? DATA.writers || [] : [];
   const names = useSec === "aut" ? followed.concat(writers) : (useIncm || useSec === "repro") ? [...new Set(rows.map(it => it.artist))].sort((x, y) =>
     (followed.includes(y) - followed.includes(x)) || x.localeCompare(y, "pt")) : followed;
@@ -259,7 +260,7 @@ function filtered() {
   sel.innerHTML = '<option value="">Todas as fontes</option>' + opts.map(o => o[1]).join("");
   sel.value = sources.includes(prev) || (prev === INCM && nIncm) ? prev : "";
   const art = $("artist").value;
-  if (art) rows = rows.filter(it => it.artist === art);
+  if (art) rows = rows.filter(it => by(it) === art);
   if (sel.value === INCM) rows = rows.filter(it => it.incm);
   else if (sel.value) rows = rows.filter(it => it.source === sel.value);
   if (q) rows = rows.filter(it => (it._txt ??= fold(it.title + " " + it.description + " " + it.source + " " + it.artist)).includes(q));
@@ -303,7 +304,7 @@ function card(it) {
   const prev = it.previous_price != null && it.previous_price !== it.price ? `<s>${eur(it.previous_price)}</s>` : "";
   return `<a class="card" href="${esc(it.url)}" target="_blank" rel="noopener">${img}
     <div class="body"><div class="price">${eur(it.price)}${prev}</div><div class="title">${esc(it.title)}</div>
-    <div class="meta"><div>${esc(it.artist)}</div>${area === "Usados" && sec === "aut" ? `<div class="wrap${it.aut < 2 ? " weak" : ""}">${esc(it.aut_ev)}</div>` : ""}
+    <div class="meta"><div>${esc(area === "Usados" && sec === "aut" && it.aut_by || it.artist)}</div>${area === "Usados" && sec === "aut" ? `<div class="wrap${it.aut < 2 ? " weak" : ""}">${esc(it.aut_ev)}</div>${it.aut_txt ? `<div class="wrap">“${esc(it.aut_txt)}”</div>` : ""}` : ""}
     <div>${esc(it.source)}${area === "Usados" && it.tipo && it.tipo !== "Outros" ? " · " + esc(it.tipo) : ""}</div>
     <div>${isRecent(it) ? '<span class="novo">Novo</span> · ' : ""}${it.published ? "publicado " + fmtDate(it.published) : "visto " + fmtDate(it.first_seen)}${it.location ? " · " + esc(it.location) : ""}</div>${it.source === "eBay" && it.shipping ? `<div class="wrap"${it.shipping.startsWith("⚠") ? ' style="color:#e0a000"' : ""}>${esc(it.shipping)}</div>` : ""}</div></div></a>`;
 }

@@ -28,6 +28,17 @@ class Aceites(unittest.TestCase):
         self.assertEqual(level("BICHOS. — TORGA. (Miguel)", "Miguel Torga", "Exemplar com dedicatória do autor.", area="Autografados", source="IberLibro / AbeBooks"), 2)
         self.assertEqual(level("Livro Agustina Bessa Luís A Sibila", "Agustina Bessa-Luís", "Assinado à mão pela autora"), 2)
 
+    def test_aceites_reais_de_30_12(self):
+        for t, a, d in [
+            ("Unicórnio/Bicórnio/Tricórnio", "José-Augusto França", "Livro nº 7 de 30, da tiragem especial, assinado pelo organizador José Augusto França."),
+            ("Primeira edição-Sophia de Mello Breyner – assinada pela autora", "Sophia de Mello Breyner", "tiragem especial assinada pela autora Navegações. Primeira edição."),
+            ("As portas que Abril Abriu, Ary dos Santos", "Ary dos Santos", "Poema de José Carlos Ary dos Santos. Com dedicatória do autor."),
+            ("Livro Obra Poética Manuel da Fonseca Autografado", "Manuel da Fonseca", "dedicatória manuscrita, assinada pelo autor. Autografado. Prefácio de Mário Dionísio."),
+            ("Urbano Tavares Rodrigues-As Aves da Madrugada (1971) Assinado", "Urbano Tavares Rodrigues", "Com Assinatura e Dedicatória do Autor Em Bom Estado Geral Descrição Física"),
+            ("Livro Antologia Poética Federico García Lorca", "Eugénio de Andrade", "Edição numerada e rubricada pelo tradutor Eugénio de Andrade."),
+        ]:
+            self.assertEqual(level(t, a, d), 2, t)
+
     def test_so_a_palavra_fica_a_parte(self):
         self.assertEqual(level("José Saramago Ensaio sobre a Cegueira autografado", "José Saramago", source="Vinted"), 1)
         self.assertEqual(level("Paula Rego - Jane Eyre Enitharmon Editions Signed HB Book", "Paula Rego", source="eBay"), 1)
@@ -59,6 +70,29 @@ class Recusados(unittest.TestCase):
         ]:
             self.assertEqual(level(t, a, d), 0, t)
 
+    def test_casos_reais_de_30_12(self):
+        for t, a, d in [
+            ("RIBEIRO. (Aquilino) — O HOMEM DA NAVE. [COM DEDICATÓRIA DO FILHO DO AUTOR]", "Aquilino Ribeiro", ""),
+            ("Livro Da Prata ao Ouro Mário Coelho Autografado", "Agustina Bessa-Luís", "dedicatória manuscrita assinada pelo autor . Autografado . Texto introdutório de Agustina Bessa-Luís"),
+            ("Jose Saramago- Signed Photograph (Nobel Prize 1998)", "José Saramago", ""),
+            ("Livro Contos da Montanha Miguel Torga", "Miguel Torga", "exemplares numerados e com uma assinatura (carimbo) de Miguel Torga."),
+            ("Pedras lavradas, contos 1951 de Miguel Torga", "Miguel Torga", "Apresenta pequena marca de posse autografada."),
+            ("OS DEZASSETE BRASÕES de Agustina Bessa-Luís", "Agustina Bessa-Luís", "Autografado pelo Governador Civil do Porto"),
+            ("Morfogenia Mario Dias Ramos assinada pelo autor", "Herberto Helder", "datado e assinado pelo autor na dedicatoria Biografia em palavars de Herberto Helder"),
+            ("COMPANHEIRA DOS HOMENS de Sidónio Muralha - Capa de Júlio Pomar", "Júlio Pomar", "belíssima capa assinada por Júlio Pomar."),
+            ("Isabel Ary dos Santos Jardim - Poemas no Tempo - Autografado", "Ary dos Santos", "com dedicatória"),
+            ("O Cavaleiro de Oliveira, O Sr. Aquilino Ribeiro e Eu de A. Gonçalves", "Aquilino Ribeiro", "valorizado com uma dedicatória do autor."),
+            ("Adelino Vieira Neves-Ferreira de Castro-In Memoriam", "Ferreira de Castro", "250 Exemplares numerada e Assinada pelo autor"),
+            ("À LUZ DA KABBALAH de José Cunha Rodrigues - AUTOGRAFADO", "Valter Hugo Mãe", "Com dedicatória e Autógrafo do Autor Prefácio de Valter Hugo Mãe"),
+            ("Júlio Pomar. 104 da edição de 150, numerada e assinada pelo autor", "Júlio Pomar", "Técnica: Litografia"),
+            ("Livros de Mário de Carvalho, Lídia Jorge e outros", "Lídia Jorge", "Está autografado Autor: Helena Malheiro"),
+        ]:
+            self.assertEqual(level(t, a, d), 0, t)
+        self.assertEqual(r.aut_info(ad("Escultura de José Saramago", "José Saramago", "numerada e assinada pelo autor", r.AUT_AREA, "In-Libris"), F), None)
+
+    def test_lote_fica_a_parte(self):
+        self.assertEqual(level("Saldos livros Saramago e outros desde 2E", "José Saramago", "Todos os nomes, assinado por Saramago com dedicatória"), 1)
+
     def test_editado_depois_da_morte(self):
         d = "Com dedicatória autógrafa do autor."
         self.assertEqual(level("Livro Caim, José Saramago, 2009", "José Saramago", d), 2)
@@ -71,7 +105,42 @@ class Recusados(unittest.TestCase):
         self.assertEqual(level("Paula Rego livro assinado à mão pela artista", "Paula Rego", area="Arte"), 0)
 
 
+class Filas(unittest.TestCase):
+    def test_lojas_uma_de_cada_vez_e_desistir(self):
+        import threading
+        lock, busy, calls, clash = threading.Lock(), set(), [], []
+
+        def fake(source, query, *a):
+            lane = r.OWN_LANE.get(source, "lojas")
+            with lock:
+                if lane in busy:
+                    clash.append(source)
+                busy.add(lane)
+                calls.append(source)
+            r._pause(0.001)
+            with lock:
+                busy.discard(lane)
+            if source == "Mbooks":
+                raise RuntimeError("HTTP 403")
+            return [query]
+
+        jobs = [(str(n), s, None) for s in ("Mbooks", "In-Libris", "OLX") for n in range(8)]
+        with mock.patch.object(r.app, "search_one", fake), mock.patch.object(r, "SHOP_PAUSE", 0):
+            out = r.run_lanes(jobs, r.time.time() + 60, 60)
+        self.assertEqual(clash, [])
+        self.assertEqual(calls.count("Mbooks"), r.GIVE_UP)
+        self.assertEqual([(q, s) for q, s, *_ in out], [(q, s) for q, s, _ in jobs])
+        self.assertEqual(sum(1 for x in out if x[4] is None), 16)
+
+
 class Marcas(unittest.TestCase):
+    def test_quem_assinou_e_excerto(self):
+        it = ad("Livro Aquela Nuvem e Outras Eugénio de Andrade", "Júlio Resende")
+        d = "Peso: 300 g. Exemplar valorizado por dedicatória autógrafa de Eugénio de Andrade, dirigida a um poeta."
+        r.set_aut(it, r.aut_info(dict(it, artist="Eugénio de Andrade"), F, d), "Eugénio de Andrade", d)
+        self.assertEqual((it["aut"], it["aut_by"]), (2, "Eugénio de Andrade"))
+        self.assertIn("dedicatória autógrafa de Eugénio", it["aut_txt"])
+
     def test_marca_e_area(self):
         it = ad("Livro José Saramago", "José Saramago", "Dedicatória autógrafa do autor", area=r.AUT_AREA)
         r.mark_sections(it, F)
