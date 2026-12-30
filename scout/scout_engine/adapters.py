@@ -16,7 +16,7 @@ import json
 import re
 import unicodedata
 from html.parser import HTMLParser
-from urllib.parse import quote, urljoin, urlparse, urlencode
+from urllib.parse import quote, unquote, urljoin, urlparse, urlencode
 
 # --------------------------------------------------------------------------
 # Utilitários comuns
@@ -1601,4 +1601,208 @@ def search_wp_rss_shop(artist, category, limit, fetch, patterns, base, source, m
         out.append(make_item(artist, source, title, link, price, img, text[:400],
                              availability="À venda (encomenda por contacto com a livraria)",
                              published=it.findtext("pubDate") or ""))
+    return out[:limit]
+
+
+# --------------------------------------------------------------------------
+# Serigrafias e Afins (0.4.43): site Wix, uma página por artista. As obras não têm
+# página própria: cada uma é um bloco de texto ("Técnica: … P.V.P.: …") com a imagem e a
+# referência em blocos vizinhos. O que liga uns aos outros é a posição na página (CSS).
+# --------------------------------------------------------------------------
+SERIGRAFIAS_AFINS = "https://www.serigrafiaseafins.pt"
+_SA_LABEL = re.compile(r"(T[ií]tulo|T[eé]cnicas?|Dimens(?:[aã]o|[oõ]es)|Edi[cç][aã]o|Ano|Cole[cç][aã]o|Refer[eê]ncia|"
+                       r"P\.\s?V\.\s?P\.?(?:\s+(?:de cada|unit)[^:€\d]*)?)\s*(?:[:;]|(?<=P\.)(?=\s*\d))", re.I)
+_SA_EACH = re.compile(r"P\.\s?V\.\s?P\.?\s+(?:de cada|unit)", re.I)  # um preço para cada uma de várias obras
+_SA_COLUMN = 160  # px: a mesma coluna da página
+
+
+class _WixParser(HTMLParser):
+    """Blocos de texto e imagens de cada secção, com os contentores onde estão."""
+
+    VOID = {"img", "br", "input", "meta", "link", "hr", "source", "area", "wbr", "col", "embed"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.stack, self.sections, self.skip, self.current = [], [], 0, None
+
+    def _path(self):
+        return [i for _, i, _ in self.stack if i.startswith("comp-")]
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag in ("script", "style"):
+            self.skip += 1
+        if tag == "section":
+            self.current = {"text": [], "img": []}
+            self.sections.append(self.current)
+        if tag == "img" and self.current:
+            m = re.match(r"(https://static\.wixstatic\.com/media/[^/\s]+)", a.get("src") or a.get("srcset") or "")
+            if m:
+                self.current["img"].append((self._path(), m.group(1)))
+        if tag in ("p", "br", "h1", "h2", "h3", "li"):
+            self._add("\n")
+        if tag in self.VOID:
+            return
+        block = None
+        if a.get("data-testid") == "richTextElement" and self.current:
+            block = [self._path() + [a.get("id") or ""], ""]
+            self.current["text"].append(block)
+        self.stack.append((tag, a.get("id") or "", block))
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style") and self.skip:
+            self.skip -= 1
+        if tag == "section":
+            self.current = None  # o rodapé fica fora das secções
+        for n in range(len(self.stack) - 1, -1, -1):
+            if self.stack[n][0] == tag:
+                del self.stack[n:]
+                break
+
+    def _add(self, data):
+        for _, _, block in reversed(self.stack):
+            if block is not None:
+                block[1] += data
+                return
+
+    def handle_data(self, data):
+        if not self.skip:
+            self._add(data)
+
+
+def _sa_fields(text):
+    """{"técnica": …, "p.v.p.": …}; "" guarda o que vem antes da primeira etiqueta."""
+    text = re.sub(r"[ \t\r\xa0\u200b]+", " ", text)
+    marks = list(_SA_LABEL.finditer(text))
+    out = {"": text[:marks[0].start()].strip() if marks else text.strip()}
+    for m, nxt in zip(marks, marks[1:] + [None]):
+        key = fold(m.group(1))[:4].replace(" ", "")
+        out.setdefault(key, " ".join(text[m.end():nxt.start() if nxt else len(text)].split()).strip(" :"))
+    return out
+
+
+def _sa_match(works, others, shift=0):
+    """{índice da obra: outro}. Obras e outros: (caminho, (x, linhas), valor). Na dúvida, nada.
+    1.º o contentor mais próximo, se só tem uma obra e um outro; 2.º a mesma coluna, se tem tantos como obras."""
+    out, used = {}, set()
+    for n, (path, _, _) in enumerate(works):
+        for box in reversed(path[:-1]):
+            inside = [k for k, o in enumerate(others) if box in o[0]]
+            if inside:
+                if len(inside) == 1 and sum(box in w[0] for w in works) == 1:
+                    out[n] = others[inside[0]][2]
+                    used.add(inside[0])
+                break
+    columns = []
+    for n in sorted((n for n in range(len(works)) if n not in out), key=lambda n: works[n][1][0]):
+        x = works[n][1][0] + shift
+        if columns and x - columns[-1][0] <= _SA_COLUMN:
+            columns[-1][1].append(n)
+        else:
+            columns.append((x, [n], []))
+    for k, (_, pos, value) in enumerate(others):
+        near = min(columns, key=lambda c: abs(pos[0] - c[0]), default=None)
+        if k not in used and near and abs(pos[0] - near[0]) <= _SA_COLUMN:
+            near[2].append((pos[1], value))
+    for _, ns, vals in columns:
+        if len(ns) == len(vals):
+            out.update(zip(sorted(ns, key=lambda n: works[n][1][1]), (v for _, v in sorted(vals, key=lambda v: v[0]))))
+    return out
+
+
+def parse_serigrafias_afins(raw):
+    """Obras numa página de artista: id do bloco, campos, texto, imagem, referência e quantas partilham o texto."""
+    css = {}
+    for m in re.finditer(r'\[id="(comp-[^"]+)"\]\s*\{([^{}]*grid-area:\s*(\d+)[^{}]*)\}', raw):
+        left = re.search(r"left:\s*(-?\d+)px", m.group(2))
+        top = re.search(r"margin:\s*(-?\d+)px", m.group(2))
+        css.setdefault(m.group(1), (int(left.group(1)) if left else 0, (int(m.group(3)), int(top.group(1)) if top else 0)))
+
+    def pos(path):
+        steps = [css[c] for c in path if c in css]
+        return sum(x for x, _ in steps), [r for _, r in steps]
+
+    def row(entry):  # linha dentro da secção
+        rows = entry[1][1]
+        return rows[1][0] if len(rows) > 1 else 0
+
+    parser = _WixParser()
+    parser.feed(raw)
+    out, pending = [], []  # pending: secções anteriores só com imagens e referências
+    for sec in parser.sections:
+        works, refs, plain = [], [], []
+        for path, text in sec["text"]:
+            f = _sa_fields(text)
+            if "p.v." in f or ("tecn" in f and "dime" in f):
+                works.append((path, pos(path), {"id": path[-1], "fields": f, "text": text}))
+            elif f.get("refe"):
+                refs.append((path, pos(path), (path[-1], f["refe"])))
+            elif text.strip() and len(f) == 1:
+                plain.append((path, f[""].splitlines()[0]))
+        imgs = [(path, pos(path), src) for path, src in sec["img"]]
+        shared = next((w for w in works if _SA_EACH.search(w[2]["text"])), None)
+        single = [w for w in works if w is not shared]
+        by_img = _sa_match(single, imgs)
+        if shared or not works:
+            left = [i for i in imgs if i[2] not in by_img.values() and (not shared or row(i) <= row(shared))]
+            mine = [r for r in refs if not shared or row(r) <= row(shared)]
+            found = _sa_match(mine, left)
+            group = [(r[2], found.get(n, "")) for n, r in enumerate(mine)]
+            refs = [r for r in refs if r not in mine]
+            pending = pending + group if group or shared else []
+        if shared:
+            for cid, ref, img in [(c, r, i) for (c, r), i in pending] or [(shared[2]["id"], "", "")]:
+                out.append(dict(shared[2], id=cid, ref=ref, image=img, of=max(len(pending), 1)))
+        if works:
+            pending = []
+        by_ref = _sa_match(single, refs, shift=-95)  # a referência está centrada debaixo da imagem
+        for n, (path, _, w) in enumerate(single):
+            if not w["fields"].get("titu") and "dime" not in w["fields"]:
+                # Só o preço neste bloco: o nome está noutro bloco do mesmo contentor.
+                for box in reversed(path[:-1]):
+                    names = [t for p, t in plain if box in p]
+                    if names:
+                        w["fields"][""] = names[0]
+                        break
+            out.append(dict(w, image=by_img.get(n, ""), ref=w["fields"].get("refe") or (by_ref.get(n) or ("", ""))[1], of=1))
+    return out
+
+
+def search_serigrafias_afins(artist, category, limit, fetch, patterns):
+    source, wanted = "Serigrafias e Afins", slugify(artist)
+    raw = fetch(SERIGRAFIAS_AFINS + "/", 25).decode("utf-8", "replace")
+    pages = sorted(set(re.findall(r'href="(' + re.escape(SERIGRAFIAS_AFINS) + r'/serigrafias-(?!artistas)([^"/?#]+))"', raw)))
+    if not pages:
+        raise RuntimeError("a lista de artistas do site mudou de formato")
+    out = []
+    for url, name in pages:
+        name = slugify(unquote(name))
+        if name != wanted and not name.endswith("-" + wanted):
+            continue
+        page = fetch(url, 25).decode("utf-8", "replace")
+        works = parse_serigrafias_afins(page)
+        if not works and re.search(r"P\.\s?V\.\s?P", page):
+            raise RuntimeError("a página do artista mudou de formato")
+        for w in works:
+            f, text = w["fields"], " ".join(w["text"].split())
+            if re.search(r"esgotad|vendid|indispon|reservad", text, re.I):
+                continue
+            tec = f.get("tecn", "")
+            if not category_ok(category, tec + " " + text, patterns):
+                continue
+            before = " ".join(f[""].splitlines()[0].split()) if f[""] else ""
+            name_ = f.get("titu") or (f"Colecção {f['cole'].strip(' .')}" if f.get("cole") else "")
+            if w["of"] > 1 and "," in f.get("titu", ""):
+                name_ = f"Uma de {w['of']}: {name_}"  # o site não diz qual é qual
+            size = re.split(r"\.\s|\.$|\sEdi[cç]", f.get("dime", ""))[0]
+            year = f.get("ano", "") if re.search(r"\d", f.get("ano", "")) else ""
+            title = " · ".join(x for x in (name_ or (before if "|" not in before else ""), tec, size, year,
+                                           before if "|" in before else "") if x)
+            if not title:
+                continue
+            desc = " · ".join(x for x in (f"Edição: {f['edic']}" if f.get("edic") else "", f"P.V.P.: {f['p.v.']}" if f.get("p.v.") else "",
+                                          f"Referência: {w['ref']}" if w["ref"] else "") if x)
+            # "?obra=" distingue as obras (não têm página própria); "#" abre a página nessa obra.
+            out.append(make_item(artist, source, title, f"{url}?obra={w['id']}#{w['id']}", parse_price(f.get("p.v.", "")),
+                                 w["image"], desc, availability="Disponível no site da galeria", listing_id=w["ref"] or w["id"]))
     return out[:limit]

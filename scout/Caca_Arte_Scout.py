@@ -38,7 +38,7 @@ import logging, os, hashlib
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = "0.4.42"
+VERSION = "0.4.43"
 import sys
 APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 (APP_DIR / "data").mkdir(exist_ok=True)
@@ -621,6 +621,7 @@ SOURCE_DOMAINS = {
     "Culturas Galeria": "culturas.pt",
     "Clube Rastro": "cluberastro.art",
     "Place des Arts": "place-des-arts.com",
+    "Serigrafias e Afins": "serigrafiaseafins.pt",
     "1870 Livros": "1870livros.com",
     "Mbooks": "mbooks.pt",
     "Galeria Sete": "galeriasete.com",
@@ -674,7 +675,7 @@ SOURCE_DOMAINS = {
 # Organização funcional das fontes: arte, livros e classificados úteis para ambos.
 ART_SOURCES = [
     "P55.art", "Galeria São Mamede", "Underdogs Gallery", "Centro Português de Serigrafia",
-    "Art4All", "Culturas Galeria", "TWOART Gallery", "Galeria 111", "In7Artes", "Clube Rastro", "Galeria Nicolau Nasoni", "Galeria Sete", "Place des Arts",
+    "Art4All", "Culturas Galeria", "TWOART Gallery", "Galeria 111", "In7Artes", "Clube Rastro", "Galeria Nicolau Nasoni", "Galeria Sete", "Place des Arts", "Serigrafias e Afins",
     "Artsy Buy Now", "Obras de Arte", "ArtMajeur Portugal", "Selency", "Pamono", "1stDibs",
 ]
 # Fontes retiradas das pesquisas em 22-11-2026: o endereço registado não abriu
@@ -907,6 +908,7 @@ def search_external(artist, category, source, limit):
     return results[:limit]
 
 DIRECT_ART = {
+    "Serigrafias e Afins": lambda a, c, l: adapters.search_serigrafias_afins(a, c, l, get, PATTERNS),
     "Underdogs Gallery": lambda a, c, l: adapters.search_shopify_store(a, c, l, get, PATTERNS, "https://www.under-dogs.net", "Underdogs Gallery"),
     "Galeria Nicolau Nasoni": lambda a, c, l: adapters.search_squarespace_store(a, c, l, get, PATTERNS, "https://galerianicolaunasoni.pt", "/arte", "Galeria Nicolau Nasoni"),
     "Galeria Sete": lambda a, c, l: adapters.search_woo_any(a, c, l, get, PATTERNS, "https://galeriasete.com", "Galeria Sete"),
