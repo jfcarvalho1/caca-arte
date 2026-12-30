@@ -85,6 +85,10 @@ class Recusados(unittest.TestCase):
             ("Adelino Vieira Neves-Ferreira de Castro-In Memoriam", "Ferreira de Castro", "250 Exemplares numerada e Assinada pelo autor"),
             ("À LUZ DA KABBALAH de José Cunha Rodrigues - AUTOGRAFADO", "Valter Hugo Mãe", "Com dedicatória e Autógrafo do Autor Prefácio de Valter Hugo Mãe"),
             ("Júlio Pomar. 104 da edição de 150, numerada e assinada pelo autor", "Júlio Pomar", "Técnica: Litografia"),
+            ("Livro Revista Egoísta Edição 50ª", "Agustina Bessa-Luís", "um excerto de um ensaio assinado por Agustina Bessa-Luís"),
+            ("O Cão de Sócrates - António Ribeiro", "Manuel Alegre", "um livro de poemas autografado pelo Manuel Alegre (ainda por abrir!)"),
+            ("A Graça do Evaristo C/Saramago dedicatória de Evaristo", "José Saramago", "Inclui dedicatória manuscrita e assinatura original do autor"),
+            ("Livro Camões dirige-se aos seus contemporâneos, Jorge de Sena", "Jorge de Sena", "desenhos de José Rodrigues assinados à mão"),
             ("Livros de Mário de Carvalho, Lídia Jorge e outros", "Lídia Jorge", "Está autografado Autor: Helena Malheiro"),
         ]:
             self.assertEqual(level(t, a, d), 0, t)

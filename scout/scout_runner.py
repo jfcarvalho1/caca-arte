@@ -391,6 +391,7 @@ AUT_NOT = re.compile(
     r"\bdedicatoria (?:particular|de oferta|de posse|de familia|nao do autor|que nao e do autor)\b|"
     r"\bdedicatorias? (?:\w+ ){0,2}?d[oa] (?:filh[oa]|viuva|mulher|irm[ao]|net[oa]|familia|editor|editora|tradutora?|prefaciadora?|ilustradora?)\b|"
     r"\b(?:marca|rubrica|assinatura) de posse(?: autograf\w+)?\b|\bassinaturas? (?:\w+ )?carimbo\b|\bcapa (?:\w+ )?assinada\b|"
+    r"\b(?:(?:ensaio|cronica) (?:\w+ ){0,4}?assinad[oa]|desenhos (?:\w+ ){0,4}?assinados|ilustracoes (?:\w+ ){0,4}?assinadas)\b|"
     r"\b(?:contrato|acordo|tratado|artigos?|textos?|prefacio) assinad[oa]s?\b|\bcartas? autografas?\b(?= de outr)")
 _ROLE = r"(?:autor|autora|artista|pintor|pintora|poeta|escritor|escritora|mestre|author|artist)"
 # Diz que foi autografado. "Dedicatória" ou "assinado" sozinhos podem ser de quem ofereceu o livro.
@@ -441,7 +442,8 @@ AUT_ART = re.compile(r"\bserigraf\w*|\blitograf\w*|\blitogravura|\blithograph\w*
 AUT_OBJECT = re.compile(r"\bfutbol\b|\bfutebol\b|\bfootball\b|\bcamisola|\bcamiseta|\bjersey\b|\bbalon\b|\bbola\b|\bmoedas?\b|\bmedalha|\bselos?\b|"
                         r"\bcromos?\b|\btrading card|\bvinil\b|\blp\b|\bcd\b|\bdvd\b|\bcaneca\b|\borlando pride\b|\bphotograph\b|\bfotografia assinada\b|^ escultura de\b|\bbusto\b")
 _AUT_PUB = {"assirio", "dom", "editorial", "edicao", "edicoes", "editora", "livro", "livros", "circulo", "porto", "relogio", "autor", "autora",
-            "em", "bom", "estado", "capas", "caoa", "prefacio", "coleccao", "colecao", "contos", "romance", "desenhos", "publicacoes", "ilustracoes", "entrego", "portes",
+            "poeta", "artista", "pintor", "pintora", "escritor", "escritora", "mestre", "janeiro", "fevereiro", "marco", "abril", "maio", "junho",
+            "julho", "agosto", "setembro", "outubro", "novembro", "dezembro", "em", "bom", "estado", "capas", "caoa", "prefacio", "coleccao", "colecao", "contos", "romance", "desenhos", "publicacoes", "ilustracoes", "entrego", "portes",
             "primeira", "raro", "muito", "bom", "como", "novo", "com", "capa", "lisboa", "coimbra", "imprensa", "titulo", "bertrand", "caminho"}
 AUT_QUERIES = {"OLX": ("autografado", "dedicatória autor", "assinado"), "CustoJusto": ("autografado", "dedicatória"),
                "Vinted": ("autografado",), "IberLibro / AbeBooks": ("autografado", "dedicatória", "signed")}
@@ -479,7 +481,7 @@ def _other_signer(name, text):
         elif re.match(r"(?i)autora?\b", m.group("role") or "") and len(words) < 2:
             continue  # "assinada pela autora Navegações": vem a seguir o título
         elif words[0] in _AUT_PUB or (not m.group("by") and set(words) & _AUT_PUB) or (not m.group("by") and (len(words) < 2 or re.match(r"(?i)signed|inscribed", m.group(0)))) \
-                or (m.group("by") and len(words) < 2 and not m.group("role")):
+                or (m.group("by") and len(words) < 2 and not m.group("role") and not re.match(r"(?i)dedicat", m.group(0))):
             continue
         else:
             others = True
@@ -575,6 +577,8 @@ def aut_info(it, followed, text=None):
         return 2, "Livraria indica: " + (detail or "autografado")
     if detail:
         return 2, "Vendedor indica: " + detail
+    if not any(_name_spots(n, t) for n in names) and writer:
+        return None  # o título é de outro livro e só uma frase solta fala do autógrafo
     return 1, "Só o vendedor diz que está autografado"
 
 
