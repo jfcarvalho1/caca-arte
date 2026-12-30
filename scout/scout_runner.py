@@ -82,7 +82,7 @@ VERIFY_SOURCES = {
 }
 KEEP_FAILED_DAYS = 3
 # Artistas pesquisados só em algumas secções (os restantes: em todas).
-ARTIST_AREAS = {"Mário Cesariny": ("Livros", "Usados"), "José-Augusto França": ("Livros", "Usados")}
+ARTIST_AREAS = {"José-Augusto França": ("Livros", "Usados")}
 
 
 # --------------------------------------------------------------------------

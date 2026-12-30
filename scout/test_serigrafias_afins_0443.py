@@ -85,6 +85,10 @@ class T(unittest.TestCase):
     def test_so_em_arte(self):
         self.assertEqual([a for a, s in scout_runner.AREAS.items() if "Serigrafias e Afins" in s], ["Arte"])
 
+    def test_cesariny_em_todas_as_areas(self):  # pedido do dono, 30-12-2026
+        self.assertNotIn("Mário Cesariny", scout_runner.ARTIST_AREAS)
+        self.assertIn("Mário Cesariny", app.ARTISTS)
+
 
 if __name__ == "__main__":
     unittest.main()
